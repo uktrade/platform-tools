@@ -55,8 +55,18 @@ locals {
 
   # calculate a few load balancer details
   # alb_details = {alb_name = "name", alb_id = "id", listener_id = "id"}
+
   alb_details = try(
     regex(":listener\\/app\\/(?P<alb_name>[^\\/]+)\\/(?P<alb_id>[^\\/]+)\\/(?P<listener_id>[^\\/]+)$", aws_lb_listener.alb-listener["https"].arn),
+    {
+      alb_name    = null
+      alb_id      = null
+      listener_id = null
+    }
+  )
+
+  internal_alb_details = try(
+    regex(":listener\\/app\\/(?P<alb_name>[^\\/]+)\\/(?P<alb_id>[^\\/]+)\\/(?P<listener_id>[^\\/]+)$", aws_lb_listener.internal.arn),
     {
       alb_name    = null
       alb_id      = null

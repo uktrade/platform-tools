@@ -297,9 +297,12 @@ data "aws_iam_policy_document" "listener-rule-organiser-role-policy" {
   count = local.non_copilot_service_deployment_mode
 
   statement {
-    effect    = "Allow"
-    actions   = ["elasticloadbalancing:CreateRule"]
-    resources = [aws_lb_listener.alb-listener["https"].arn]
+    effect  = "Allow"
+    actions = ["elasticloadbalancing:CreateRule"]
+    resources = [
+      aws_lb_listener.alb-listener["https"].arn,
+      aws_lb_listener.internal.arn,
+    ]
   }
   statement {
     effect = "Allow"
@@ -316,7 +319,8 @@ data "aws_iam_policy_document" "listener-rule-organiser-role-policy" {
       "elasticloadbalancing:AddTags",
     ]
     resources = [
-      "arn:${data.aws_partition.current.partition}:elasticloadbalancing:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:listener-rule/app/${local.alb_details.alb_name}/${local.alb_details.alb_id}/${local.alb_details.listener_id}/*"
+      "arn:${data.aws_partition.current.partition}:elasticloadbalancing:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:listener-rule/app/${local.alb_details.alb_name}/${local.alb_details.alb_id}/${local.alb_details.listener_id}/*",
+      "arn:${data.aws_partition.current.partition}:elasticloadbalancing:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:listener-rule/app/${local.internal_alb_details.alb_name}/${local.internal_alb_details.alb_id}/${local.internal_alb_details.listener_id}/*"
     ]
   }
 }
