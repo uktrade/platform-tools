@@ -403,11 +403,11 @@ locals {
 
   # 4) Resolve SQS queue ARNs
   sqs_queue_arns = flatten([
-    for name in keys(local.sqs_extensions_for_service_with_env_merged) :
-    [
+    for name, ext in local.sqs_extensions_for_service_with_env_merged :
+    compact([
       "arn:aws:sqs:eu-west-2:${data.aws_caller_identity.current.account_id}:${var.application}-${var.environment}-${name}",
-      "arn:aws:sqs:eu-west-2:${data.aws_caller_identity.current.account_id}:${var.application}-${var.environment}-${name}-dlq"
-    ]
+      ext.dead_letter_queue.enabled ? "arn:aws:sqs:eu-west-2:${data.aws_caller_identity.current.account_id}:${var.application}-${var.environment}-${name}-dlq" : null
+    ])
   ])
 
   ##############################
