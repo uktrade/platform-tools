@@ -479,7 +479,7 @@ class PlatformConfigSchema:
                     },
                     None,
                 )
-            }
+            },
         }
 
     @staticmethod
@@ -518,7 +518,7 @@ class PlatformConfigSchema:
                     },
                     None,
                 )
-            }
+            },
         }
 
     @staticmethod

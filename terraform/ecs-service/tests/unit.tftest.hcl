@@ -66,7 +66,6 @@ override_data {
   }
 }
 
-
 override_data {
   target = data.aws_ssm_parameter.log-destination-arn
   values = {
@@ -289,7 +288,9 @@ run "same_account_sqs" {
         type     = "sqs"
         services = ["web"]
         environments = {
-          "*" = {}
+          "*" = {
+            "dead_letter_queue" = { "enabled" : true }
+          }
         }
       }
     }
