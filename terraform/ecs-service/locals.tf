@@ -406,7 +406,7 @@ locals {
     for name, ext in local.sqs_extensions_for_service_with_env_merged :
     compact([
       "arn:aws:sqs:eu-west-2:${data.aws_caller_identity.current.account_id}:${var.application}-${var.environment}-${name}",
-      ext.dead_letter_queue.enabled ? "arn:aws:sqs:eu-west-2:${data.aws_caller_identity.current.account_id}:${var.application}-${var.environment}-${name}-dlq" : null
+      try(ext.dead_letter_queue.enabled, false) ? "arn:aws:sqs:eu-west-2:${data.aws_caller_identity.current.account_id}:${var.application}-${var.environment}-${name}-dlq" : null
     ])
   ])
 
