@@ -346,7 +346,8 @@ data "aws_iam_policy_document" "sns_publish" {
     effect = "Allow"
 
     actions = [
-      "sns:Publish"
+      "sns:Publish",
+      "sns:ListSubscriptionsByTopic"
     ]
 
     resources = local.sns_topic_arns
