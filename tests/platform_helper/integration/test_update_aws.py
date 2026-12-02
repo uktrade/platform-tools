@@ -184,10 +184,9 @@ class MockALBService:
                 "LoadBalancers": [
                     {
                         "LoadBalancerArn": "copilot-alb-arn",
+                        "Scheme": "internet-facing",
                     },
-                    {
-                        "LoadBalancerArn": "alb-arn-doesnt-matter",
-                    },
+                    {"LoadBalancerArn": "alb-arn-doesnt-matter", "Scheme": "internet-facing"},
                 ],
                 "NextMarker": "string",
             }
