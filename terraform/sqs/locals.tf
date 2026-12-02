@@ -19,6 +19,16 @@ locals {
     }
   }
 
+  org_ids = {
+    prod = [
+      "o-hzyhz93zuk/r-*/ou-vjka-lgjua3ci/*" # dbt platform production
+    ]
+    non_prod = [
+      "o-hzyhz93zuk/r-*/ou-vjka-pdqz7890/*", # dbt patform non-prod
+      "o-hzyhz93zuk/r-*/ou-vjka-usz556y0/*"  # sandbox
+    ]
+  }
+  
   tags = {
     application = var.application
     environment = var.environment

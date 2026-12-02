@@ -54,6 +54,13 @@ data "aws_iam_policy_document" "allow_sns_to_sqs" {
         "arn:aws:sns:eu-west-2:${sub.account_id}:${sub.application}-${sub.environment}-${sub.topic_name}"
       ]
     }
+
+    # Condition 2: Must sit within the correct Organizational Unit hierarchy
+    condition {
+      test     = "ForAnyValue:StringLike"
+      variable = "aws:PrincipalOrgPaths"
+      values   = contains(["prod", "hotfix"], var.environment) ? local.org_ids.prod : local.org_ids.non_prod
+    }    
   }
 }
 
