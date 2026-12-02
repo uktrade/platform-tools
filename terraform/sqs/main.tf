@@ -58,9 +58,9 @@ data "aws_iam_policy_document" "allow_sns_to_sqs" {
     # Condition 2: Must sit within the correct Organizational Unit hierarchy
     condition {
       test     = "ForAnyValue:StringLike"
-      variable = "aws:PrincipalOrgPaths"
+      variable = "aws:SourceOrgPaths"
       values   = contains(["prod", "hotfix"], var.environment) ? local.org_ids.prod : local.org_ids.non_prod
-    }    
+    }
   }
 }
 

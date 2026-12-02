@@ -28,7 +28,7 @@ locals {
       "o-hzyhz93zuk/r-*/ou-vjka-usz556y0/*"  # sandbox
     ]
   }
-  
+
   tags = {
     application = var.application
     environment = var.environment
