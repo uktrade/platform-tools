@@ -85,9 +85,9 @@ resource "aws_security_group" "environment_security_group" {
     for_each = var.alb_internal_security_group_id == null ? [] : [var.alb_internal_security_group_id]
     content {
       description = "Allow from internal ALB"
-      from_port   = 443
-      to_port     = 443
-      protocol    = "tcp"
+      from_port   = 0
+      to_port     = 0
+      protocol    = "-1"
       security_groups = [
         ingress.value
       ]
