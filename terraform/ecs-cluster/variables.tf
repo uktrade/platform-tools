@@ -15,6 +15,11 @@ variable "alb_https_security_group_id" {
   default = null
 }
 
+variable "alb_internal_security_group_id" {
+  type    = string
+  default = null
+}
+
 variable "has_vpc_endpoints" {
   type    = bool
   default = false

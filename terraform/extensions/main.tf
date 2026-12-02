@@ -69,6 +69,7 @@ module "alb" {
   providers = {
     aws.domain     = aws.domain
     aws.domain-cdn = aws.domain-cdn
+    aws.us_east_1  = aws.us_east_1
   }
   application             = var.args.application
   environment             = var.environment
@@ -113,6 +114,7 @@ module "ecs_cluster" {
   environment                     = var.environment
   vpc_name                        = local.vpc_name
   alb_https_security_group_id     = try(one(values(module.alb)).https_security_group_id, null)
+  alb_internal_security_group_id  = try(one(values(module.alb)).internal_security_group_id, null)
   has_vpc_endpoints               = local.vpc_endpoints != null
   vpc_endpoints_security_group_id = try(one(module.vpc_endpoints).security_group_id, null)
   egress_rules                    = local.egress_rules

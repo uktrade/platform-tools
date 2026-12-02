@@ -52,15 +52,15 @@ resource "aws_lb" "this" {
     aws_security_group.alb-security-group["https"].id
   ]
   access_logs {
-    bucket  = var.environment == "prod" ? "alb-access-logs-prod-812359060647-eu-west-2-an" : "alb-access-logs-non-prod-812359060647-eu-west-2-an"
-    prefix  = "${var.application}/${var.environment}"
+    bucket  = local.access_logs_bucket
+    prefix  = local.access_logs_prefix
     enabled = true
   }
 
   tags = local.tags
 
   drop_invalid_header_fields = true
-  enable_deletion_protection = true
+  enable_deletion_protection = false
 }
 
 resource "aws_lb_listener" "alb-listener" {
@@ -297,9 +297,12 @@ data "aws_iam_policy_document" "listener-rule-organiser-role-policy" {
   count = local.non_copilot_service_deployment_mode
 
   statement {
-    effect    = "Allow"
-    actions   = ["elasticloadbalancing:CreateRule"]
-    resources = [aws_lb_listener.alb-listener["https"].arn]
+    effect  = "Allow"
+    actions = ["elasticloadbalancing:CreateRule"]
+    resources = [
+      aws_lb_listener.alb-listener["https"].arn,
+      aws_lb_listener.internal.arn,
+    ]
   }
   statement {
     effect = "Allow"
@@ -316,7 +319,8 @@ data "aws_iam_policy_document" "listener-rule-organiser-role-policy" {
       "elasticloadbalancing:AddTags",
     ]
     resources = [
-      "arn:${data.aws_partition.current.partition}:elasticloadbalancing:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:listener-rule/app/${local.alb_details.alb_name}/${local.alb_details.alb_id}/${local.alb_details.listener_id}/*"
+      "arn:${data.aws_partition.current.partition}:elasticloadbalancing:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:listener-rule/app/${local.alb_details.alb_name}/${local.alb_details.alb_id}/${local.alb_details.listener_id}/*",
+      "arn:${data.aws_partition.current.partition}:elasticloadbalancing:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:listener-rule/app/${local.internal_alb_details.alb_name}/${local.internal_alb_details.alb_id}/${local.internal_alb_details.listener_id}/*"
     ]
   }
 }
@@ -368,9 +372,10 @@ resource "aws_lambda_function" "listener-rule-organiser-function" {
 
   environment {
     variables = {
-      APPLICATION  = var.application
-      ENVIRONMENT  = var.environment
-      LISTENER_ARN = try(aws_lb_listener.alb-listener["https"].arn, "")
+      APPLICATION           = var.application
+      ENVIRONMENT           = var.environment
+      LISTENER_ARN          = try(aws_lb_listener.alb-listener["https"].arn, "")
+      INTERNAL_LISTENER_ARN = try(aws_lb_listener.internal.arn, "")
     }
   }
 

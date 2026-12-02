@@ -11,6 +11,7 @@ locals {
   secrets                   = values(coalesce(var.service_config.secrets, {}))
   web_service_required      = var.service_config.type == "Load Balanced Web Service" ? 1 : 0
   internal_service_required = var.service_config.type == "Load Balanced Internal Service" ? 1 : 0
+  internal_alb_required     = local.web_service_required == 1 && length(data.aws_lbs.internal_alb.arns) > 0 ? 1 : 0
   ecs_service_connect_required = (var.service_config.type == "Load Balanced Web Service" ||
     var.service_config.type == "Load Balanced Internal Service" ||
   try(var.service_config.image.port, null) != null) && !local.is_scheduled_job ? 1 : 0

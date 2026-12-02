@@ -28,11 +28,23 @@ class Parameters:
             self.lifecycle = Lifecycle(lifecycle)
 
 
+def _listener_arn(listener: str) -> str:
+    if listener == "internal":
+        return os.environ.get("INTERNAL_LISTENER_ARN", "")
+    return os.environ["LISTENER_ARN"]
+
+
 def handler(event, context):
+    listener = event.get("Listener", "public")
+    listener_arn = _listener_arn(listener)
+
+    if not listener_arn:
+        return {"statusCode": 200, "message": f"no {listener} listener, skipping"}
+
     organiser = DummyRuleManager(
         application=os.environ["APPLICATION"],
         environment=os.environ["ENVIRONMENT"],
-        listener_arn=os.environ["LISTENER_ARN"],
+        listener_arn=listener_arn,
     )
 
     parameters = Parameters(event["ServiceName"], event["TargetGroup"], event["Lifecycle"])
