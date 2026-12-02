@@ -82,6 +82,13 @@ override_data {
   }
 }
 
+override_data {
+  target = data.aws_lbs.internal_alb
+  values = {
+    arns = []
+  }
+}
+
 override_module {
   target  = module.scheduling["enabled"]
   outputs = {}
@@ -848,6 +855,11 @@ run "test_conditionally_creates_resources_for_a_scheduled_job" {
   }
 
   assert {
+    condition     = length(aws_lb_target_group.internal_alb_target_group) == 0
+    error_message = "Should not create an internal ALB target group for a scheduled job"
+  }
+
+  assert {
     condition     = length(aws_ecs_task_definition.scheduled_job) == 1
     error_message = "Should create task definition for a scheduled job"
   }
@@ -1044,5 +1056,66 @@ run "internal_service" {
   assert {
     condition     = aws_lb_target_group.nlb_to_ecs[0].protocol == "TLS"
     error_message = "Should be: TLS"
+  }
+}
+
+run "web_service_with_internal_alb" {
+  command = plan
+
+  override_data {
+    target = data.aws_lbs.internal_alb
+    values = {
+      arns = ["arn:aws:elasticloadbalancing:eu-west-2:123456789012:loadbalancer/app/test-internal/abc123"]
+    }
+  }
+
+  override_resource {
+    target          = random_string.tg_suffix
+    override_during = plan
+    values = {
+      result = "abcdef"
+    }
+  }
+
+  override_resource {
+    target          = aws_lb_target_group.internal_alb_target_group
+    override_during = plan
+    values = {
+      arn = "arn:aws:elasticloadbalancing:eu-west-2:123456789012:targetgroup/web-itg-abcdef/123456"
+    }
+  }
+
+  assert {
+    condition     = length(aws_lb_target_group.internal_alb_target_group) == 1
+    error_message = "Should create an internal ALB target group when the internal ALB exists"
+  }
+
+  assert {
+    condition     = strcontains(aws_lb_target_group.internal_alb_target_group[0].name, "-itg-")
+    error_message = "Internal ALB target group name should contain -itg-"
+  }
+
+  assert {
+    condition     = aws_lb_target_group.internal_alb_target_group[0].tags["load-balancer-type"] == "internal"
+    error_message = "Internal ALB target group shold use the same health check as the public one"
+  }
+
+  assert {
+    condition     = jsondecode(aws_lambda_invocation.dummy_listener_rule_internal_alb[0].input)["Listener"] == "internal"
+    error_message = "Internal dummy rule invocation should pass Listener = internal"
+  }
+}
+
+run "web_service_without_internal_alb" {
+  command = plan
+
+  assert {
+    condition     = length(aws_lb_target_group.internal_alb_target_group) == 0
+    error_message = "Should not create an internal ALB target group when there is no internal ALB"
+  }
+
+  assert {
+    condition     = length(aws_lambda_invocation.dummy_listener_rule_internal_alb) == 0
+    error_message = "Should not invoke the internal dummy rule when there is no internal ALB"
   }
 }
