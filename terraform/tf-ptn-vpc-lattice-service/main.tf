@@ -27,8 +27,8 @@ resource "aws_vpclattice_target_group" "this" {
   type = "ALB"
 
   config {
-    protocol = var.target_alb_protocol
-    port     = var.target_alb_port
+    protocol = "HTTPS"
+    port     = 443
   }
 
   tags = var.service.tags
@@ -39,14 +39,14 @@ resource "aws_vpclattice_target_group_attachment" "this" {
 
   target {
     id   = var.target_alb_arn
-    port = var.target_alb_port
+    port = 443
   }
 }
 
 resource "aws_vpclattice_listener" "this" {
-  name               = var.listener.name
-  protocol           = var.listener.protocol
-  port               = var.listener.port
+  name               = substr("${var.service.name}-ltr", 0, 40)
+  protocol           = "HTTPS"
+  port               = 443
   service_identifier = aws_vpclattice_service.this.id
 
   default_action {

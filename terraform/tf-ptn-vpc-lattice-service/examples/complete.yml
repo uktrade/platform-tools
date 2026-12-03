@@ -1,0 +1,28 @@
+service:
+  name: orders
+  vpclattice_service_network_arn: arn:aws:vpc-lattice:eu-west-2:123456789012:servicenetwork/sn-1234567890abcdef
+  custom_domain_name: orders.internal.example.gov.uk
+  certificate_arn: arn:aws:acm:eu-west-2:123456789012:certificate/12345678-1234-1234-1234-123456789012
+  idle_timeout_seconds: 120
+
+  tags:
+    Application: orders
+    Environment: dev
+
+target_alb_arn: arn:aws:elasticloadbalancing:eu-west-2:123456789012:loadbalancer/app/orders-alb/1234567890abcdef
+
+policy:
+  Version: "2012-10-17"
+
+  Statement:
+    - Effect: Allow
+
+      Action:
+        - vpc-lattice-svcs:Invoke
+
+      Resource:
+        - "*"
+
+      Principal:
+        AWS:
+          - arn:aws:iam::123456789012:root

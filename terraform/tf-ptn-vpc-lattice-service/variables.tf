@@ -47,16 +47,6 @@ variable "policy" {
   default = null
 }
 
-variable "target_alb_protocol" {
-  description = "The protocol for the target Application Load Balancer (ALB) in the target group. Valid values are 'HTTP' or 'HTTPS'."
-  type        = string
-}
-
-variable "target_alb_port" {
-  description = "The port for the target Application Load Balancer (ALB) in the target group"
-  type        = number
-}
-
 variable "target_alb_arn" {
   description = "The ARN of the target Application Load Balancer (ALB) to attach to the target group"
   type        = string
