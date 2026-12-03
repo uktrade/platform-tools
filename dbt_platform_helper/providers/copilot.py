@@ -142,12 +142,21 @@ def connect_to_addon_client_task(
         tries += 1
         # TODO: DBTP-1946: Use from ECS provider when we refactor this
         if get_ecs_task_arns(ecs_client, cluster_arn, task_name):
-            subprocess.call(
-                "copilot task exec "
-                f"--app {application_name} --env {env} "
-                f"--name {task_name} "
-                f"--command bash",
-                shell=True,
+            subprocess.run(
+                [
+                    "copilot",
+                    "task",
+                    "exec",
+                    "--app",
+                    application_name,
+                    "--env",
+                    env,
+                    "--name",
+                    task_name,
+                    "--command",
+                    "bash",
+                ],
+                check=True,
             )
             running = True
 
