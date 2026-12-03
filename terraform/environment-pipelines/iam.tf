@@ -1238,7 +1238,8 @@ data "aws_iam_policy_document" "extensions" {
       "sns:Unsubscribe",
       "sns:SetTopicAttributes",
       "sns:TagResource",
-      "sns:DeleteTopic"
+      "sns:DeleteTopic",
+      "sns:CreateTopic"
     ]
 
     resources = [
@@ -1255,7 +1256,8 @@ data "aws_iam_policy_document" "extensions" {
       "sqs:ListQueueTags",
       "sqs:TagQueue",
       "sqs:SetQueueAttributes",
-      "sqs:DeleteQueue"
+      "sqs:DeleteQueue",
+      "sqs:CreateQueue"
     ]
 
     resources = [
