@@ -9,7 +9,7 @@ APP_USERNAME = "application_user"
 
 
 def create_or_update_db_user(conn, cursor, username, password, permissions):
-    cursor.execute(f"SELECT * FROM pg_catalog.pg_user WHERE usename = '{username}'")
+    cursor.execute("SELECT * FROM pg_catalog.pg_user WHERE usename = %s",(username,),)
 
     if cursor.fetchone() is not None:
         update_db_user_password(conn, cursor, username, password)
