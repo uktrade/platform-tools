@@ -1,7 +1,7 @@
 resource "aws_vpclattice_service" "this" {
   name = var.service.name
 
-  auth_type = var.policy != null ? "AWS_IAM" : "NONE"
+  auth_type = "AWS_IAM"
 
   custom_domain_name   = var.service.custom_domain_name
   certificate_arn      = var.service.certificate_arn

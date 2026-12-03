@@ -22,8 +22,8 @@ run "required_configuration" {
   }
 
   assert {
-    condition     = aws_vpclattice_service.this.auth_type == "NONE"
-    error_message = "auth_type should be NONE when no policy is supplied"
+    condition     = aws_vpclattice_service.this.auth_type == "AWS_IAM"
+    error_message = "auth_type should be AWS_IAM when no policy is supplied"
   }
 
   assert {
