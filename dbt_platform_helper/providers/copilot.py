@@ -53,7 +53,7 @@ def create_addon_client_task(
             role_name,
         ]
     except ClientError as ex:
-        execution_role_args = ""
+        execution_role_args = []
         # We cannot check for botocore.errorfactory.NoSuchEntityException as botocore generates that class on the fly as part of errorfactory.
         # factory. Checking the error code is the recommended way of handling these exceptions.
         if ex.response.get("Error", {}).get("Code", None) != "NoSuchEntity":
@@ -62,35 +62,36 @@ def create_addon_client_task(
                 f"cannot obtain Role {role_name}: {ex.response.get('Error', {}).get('Message', '')}"
             )
 
-    command = [
-        "copilot",
-        "task",
-        "run",
-        "--app",
-        application.name,
-        "--env",
-        env,
-        "--task-group-name",
-        task_name,
-        *execution_role_args,
-        "--image",
-        f"{CONDUIT_DOCKER_IMAGE_LOCATION}:{addon_type}",
-        "--secrets",
-        (
-            "CONNECTION_SECRET="
-            f"{_get_secrets_provider(application, env).get_connection_secret_arn(secret_name)}"
-        ),
-        "--cpu",
-        "2048",
-        "--memory",
-        "4096",
-        "--platform-os",
-        "linux",
-        "--platform-arch",
-        "arm64",
-    ]
-
-    subprocess.run(command, check=True)
+    subprocess.run(
+        [
+            "copilot",
+            "task",
+            "run",
+            "--app",
+            application.name,
+            "--env",
+            env,
+            "--task-group-name",
+            task_name,
+            *execution_role_args,
+            "--image",
+            f"{CONDUIT_DOCKER_IMAGE_LOCATION}:{addon_type}",
+            "--secrets",
+            (
+                "CONNECTION_SECRET="
+                f"{_get_secrets_provider(application, env).get_connection_secret_arn(secret_name)}"
+            ),
+            "--cpu",
+            "2048",
+            "--memory",
+            "4096",
+            "--platform-os",
+            "linux",
+            "--platform-arch",
+            "arm64",
+        ],
+        check=True,
+    )
 
 
 def get_postgres_admin_connection_string(
