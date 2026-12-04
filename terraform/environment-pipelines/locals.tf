@@ -156,6 +156,7 @@ locals {
   is_prod_account = anytrue([
     for env in local.environment_config : contains(["prod", "hotfix"], env.name)
   ])
+
   org_ids = {
     prod = [
       "o-hzyhz93zuk/r-*/ou-vjka-lgjua3ci/*" # dbt platform production
