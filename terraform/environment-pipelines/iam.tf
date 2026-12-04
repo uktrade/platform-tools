@@ -1240,8 +1240,8 @@ data "aws_iam_policy_document" "extensions" {
       "sns:CreateTopic"
     ]
 
-    resources = [
-      "arn:aws:sns:eu-west-2:${data.aws_caller_identity.current.account_id}:${var.application}-${var.pipeline_name}-*"
+    resources = [for env in local.environment_config :
+      "arn:aws:sns:eu-west-2:${data.aws_caller_identity.current.account_id}:${var.application}-${env.name}-*"
     ]
   }
 
