@@ -1234,8 +1234,6 @@ data "aws_iam_policy_document" "extensions" {
     actions = [
       "sns:GetTopicAttributes",
       "sns:ListTagsForResource",
-      "sns:GetSubscriptionAttributes",
-      "sns:Unsubscribe",
       "sns:SetTopicAttributes",
       "sns:TagResource",
       "sns:DeleteTopic",
@@ -1243,7 +1241,21 @@ data "aws_iam_policy_document" "extensions" {
     ]
 
     resources = [
-      "arn:aws:sns:eu-west-2:${data.aws_caller_identity.current.account_id}:*"
+      "arn:aws:sns:eu-west-2:${data.aws_caller_identity.current.account_id}:${var.application}-${var.pipeline_name}-*"
+    ]
+  }
+
+  statement {
+    effect = "Allow"
+
+    actions = [
+      "sns:GetSubscriptionAttributes",
+      "sns:Unsubscribe",
+      "sns:Subscribe"
+    ]
+
+    resources = [
+      "arn:aws:sns:eu-west-2:*"
     ]
   }
 
