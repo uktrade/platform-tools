@@ -5,7 +5,7 @@ mkdir -p /root/.opensearch-cli/
 
 function decode_url() { : "${*//+/ }"; echo "${_//%/\\x}"; }
 
-echo $(decode_url "$CONNECTION_SECRET") | gawk '{
+echo "$(decode_url "$CONNECTION_SECRET")" | gawk '{
   match($0, /^https:\/\/([A-Za-z0-9_]+):([^@]+)@(.+)$/, arr);
   print "profiles:"
   print "    - name: connection"
@@ -25,10 +25,17 @@ CHECK_NUMBER=5
 CHECK_INTERVAL=60
 
 while [ $CHECK_COUNT -lt $CHECK_NUMBER ]; do
-  sleep $CHECK_INTERVAL
+  sleep "$CHECK_INTERVAL"
 
-  TASKS_RUNNING="$(ps -e -o pid,comm,args | awk '{if ($4 != "/entrypoint.sh" && $2 == "bash" && $3 == "bash") {print $1}}' | wc -l | xargs)"
-
+  TASKS_RUNNING="$(
+      pgrep -x bash |
+      while read -r pid; do
+          cmd=$(ps -p "$pid" -o args=)
+          [ "$cmd" != "/entrypoint.sh" ] && echo "$pid"
+      done |
+      wc -l
+  )"
+  
   if [[ $TASKS_RUNNING == 0 ]]; then
      CHECK_COUNT=$(( $CHECK_COUNT + 1 ))
      TIME_TO_SHUTDOWN="$(( (CHECK_NUMBER - CHECK_COUNT) * CHECK_INTERVAL ))"

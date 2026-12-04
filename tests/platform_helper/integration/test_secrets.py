@@ -95,8 +95,11 @@ class AWSTestFixtures:
         description="",
         secret="SECRET",
         platform="platform",
-        tags=[],
+        tags=None,
     ):
+        if tags is None:
+            tags = []
+    
         called_with = dict(
             Name=f"/{platform}/test-application/{env}/secrets/{secret.upper()}",
             Value=str(value),
@@ -119,7 +122,11 @@ class AWSTestFixtures:
         return called_with
 
     @staticmethod
-    def put_parameter_copied_called_with(platform, source, target, secret, tags=[]):
+    def put_parameter_copied_called_with(platform, source, target, secret, tags=None):
+
+        if tags is None:
+            tags = []
+    
         tags = [{"Key": "copied-from", "Value": source}] + tags
         description = f"Copied from {source} environment."
         return AWSTestFixtures.put_parameter_called_with(
