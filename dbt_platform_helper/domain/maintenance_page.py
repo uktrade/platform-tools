@@ -14,6 +14,7 @@ from dbt_platform_helper.constants import MANAGED_BY_PLATFORM
 from dbt_platform_helper.platform_exception import PlatformException
 from dbt_platform_helper.providers.io import ClickIOProvider
 from dbt_platform_helper.providers.load_balancers import ListenerRuleNotFoundException
+from dbt_platform_helper.providers.load_balancers import LoadBalancerNotFoundException
 from dbt_platform_helper.providers.load_balancers import LoadBalancerProvider
 from dbt_platform_helper.utils.application import Application
 from dbt_platform_helper.utils.application import (
@@ -95,9 +96,8 @@ class MaintenancePage:
         application_environment = get_app_environment(self.application, env)
         self.load_balancer = self.load_balancer_provider(application_environment.session)
 
-        https_listener = self.load_balancer.get_https_listener_for_application(
-            self.application.name, env
-        )
+        listeners = self._get_https_listeners(env)
+        https_listener, _ = listeners[0]
         current_maintenance_page = self.__get_maintenance_page_type(https_listener)
         remove_current_maintenance_page = False
         if current_maintenance_page:
@@ -114,18 +114,32 @@ class MaintenancePage:
             f"environment in {self.application.name}.\nWould you like to continue?"
         ):
             if current_maintenance_page and remove_current_maintenance_page:
-                self.__remove_maintenance_page(https_listener)
+                self.__remove_maintenance_page_from_listeners(listeners)
 
             allowed_ips = self.get_env_ips(vpc, application_environment)
+            bypass_value = "".join(random.choices(string.ascii_lowercase + string.digits, k=12))
 
-            self.add_maintenance_page(
-                https_listener,
-                self.application.name,
-                env,
-                services,
-                allowed_ips,
-                template,
-            )
+            activated_listeners = []
+            try:
+                for listener_arn, target_group_type in listeners:
+                    activated_listeners.append((listener_arn, target_group_type))
+                    self.add_maintenance_page(
+                        listener_arn,
+                        self.application.name,
+                        env,
+                        services,
+                        allowed_ips,
+                        template,
+                        target_group_type=target_group_type,
+                        bypass_value=bypass_value,
+                    )
+            except FailedToActivateMaintenancePageException:
+                # add_maintenance_page cleans up its own listener; also clean up any listener
+                # that was already done so both ALBs are left in the same state
+                for listener_arn, _ in activated_listeners[:-1]:
+                    self.__clean_up_maintenance_page_rules(listener_arn)
+                raise
+
             self.io.info(
                 f"Maintenance page '{template}' added for environment {env} in application {self.application.name}",
             )
@@ -135,9 +149,8 @@ class MaintenancePage:
 
         self.load_balancer = self.load_balancer_provider(application_environment.session)
 
-        https_listener = self.load_balancer.get_https_listener_for_application(
-            self.application.name, env
-        )
+        listeners = self._get_https_listeners(env)
+        https_listener, _ = listeners[0]
         current_maintenance_page = self.__get_maintenance_page_type(https_listener)
 
         if not current_maintenance_page:
@@ -150,10 +163,28 @@ class MaintenancePage:
         ):
             return
 
-        self.__remove_maintenance_page(https_listener)
+        self.__remove_maintenance_page_from_listeners(listeners)
         self.io.info(
             f"Maintenance page removed from environment {env} in application {self.application.name}",
         )
+
+    def _get_https_listeners(self, env: str) -> list[tuple[str, str]]:
+        """Return (listener ARN, target group type) for the public listener and,
+        if the environment has one, the internal listener."""
+        listeners = [
+            (
+                self.load_balancer.get_https_listener_for_application(self.application.name, env),
+                "public",
+            )
+        ]
+        try:
+            internal_listener = self.load_balancer.get_https_listener_for_application(
+                self.application.name, env, "internal"
+            )
+            listeners.append((internal_listener, "internal"))
+        except LoadBalancerNotFoundException:
+            pass
+        return listeners
 
     def add_maintenance_page(
         self,
@@ -163,16 +194,21 @@ class MaintenancePage:
         services: list[Service],
         allowed_ips: list[str],
         template: str = "default",
+        target_group_type: str = "public",
+        bypass_value: str = None,
     ):
 
         maintenance_page_content = get_maintenance_page_template(template)
-        bypass_value = "".join(random.choices(string.ascii_lowercase + string.digits, k=12))
+        if bypass_value is None:
+            bypass_value = "".join(random.choices(string.ascii_lowercase + string.digits, k=12))
 
         rule_priority = itertools.count(start=1)
         maintenance_page_host_header_conditions = []
         try:
             for svc in services:
-                target_group_arn = self.load_balancer.find_target_group(app, env, svc.name)
+                target_group_arn = self.load_balancer.find_target_group(
+                    app, env, svc.name, target_group_type
+                )
 
                 # not all of an application's services are guaranteed to have been deployed to an environment
                 if not target_group_arn:
@@ -191,15 +227,50 @@ class MaintenancePage:
 """,
                 )
 
-                for ip in allowed_ips:
+                # A rule can only have one 'host-header' condition so pass one service condition at a time
+                for condition in service_conditions:
+                    for ip in allowed_ips:
+                        self.load_balancer.create_header_rule(
+                            listener_arn,
+                            target_group_arn,
+                            "X-Forwarded-For",
+                            [ip],
+                            "AllowedIps",
+                            next(rule_priority),
+                            [condition],
+                            [
+                                {"Key": "application", "Value": app},
+                                {"Key": "environment", "Value": env},
+                                {"Key": "reason", "Value": MAINTENANCE_PAGE_REASON},
+                                {"Key": "managed-by", "Value": MANAGED_BY_PLATFORM},
+                                {"Key": "service", "Value": svc.name},
+                            ],
+                        )
+
+                        self.load_balancer.create_source_ip_rule(
+                            listener_arn,
+                            target_group_arn,
+                            [ip],
+                            "AllowedSourceIps",
+                            next(rule_priority),
+                            [condition],
+                            [
+                                {"Key": "application", "Value": app},
+                                {"Key": "environment", "Value": env},
+                                {"Key": "reason", "Value": MAINTENANCE_PAGE_REASON},
+                                {"Key": "managed-by", "Value": MANAGED_BY_PLATFORM},
+                                {"Key": "service", "Value": svc.name},
+                            ],
+                        )
+
                     self.load_balancer.create_header_rule(
                         listener_arn,
                         target_group_arn,
-                        "X-Forwarded-For",
-                        [ip],
-                        "AllowedIps",
+                        "Bypass-Key",
+                        [bypass_value],
+                        "BypassIpFilter",
                         next(rule_priority),
-                        service_conditions,
+                        [condition],
                         [
                             {"Key": "application", "Value": app},
                             {"Key": "environment", "Value": env},
@@ -208,45 +279,14 @@ class MaintenancePage:
                             {"Key": "service", "Value": svc.name},
                         ],
                     )
-                    self.load_balancer.create_source_ip_rule(
-                        listener_arn,
-                        target_group_arn,
-                        [ip],
-                        "AllowedSourceIps",
-                        next(rule_priority),
-                        service_conditions,
-                        [
-                            {"Key": "application", "Value": app},
-                            {"Key": "environment", "Value": env},
-                            {"Key": "reason", "Value": MAINTENANCE_PAGE_REASON},
-                            {"Key": "managed-by", "Value": MANAGED_BY_PLATFORM},
-                            {"Key": "service", "Value": svc.name},
-                        ],
-                    )
-
-                self.load_balancer.create_header_rule(
-                    listener_arn,
-                    target_group_arn,
-                    "Bypass-Key",
-                    [bypass_value],
-                    "BypassIpFilter",
-                    next(rule_priority),
-                    service_conditions,
-                    [
-                        {"Key": "application", "Value": app},
-                        {"Key": "environment", "Value": env},
-                        {"Key": "reason", "Value": MAINTENANCE_PAGE_REASON},
-                        {"Key": "managed-by", "Value": MANAGED_BY_PLATFORM},
-                        {"Key": "service", "Value": svc.name},
-                    ],
-                )
 
                 # add to accumilating list of conditions for maintenace page rule
                 maintenance_page_host_header_conditions.extend(service_conditions)
 
-            self.io.info(
-                f"\nUse a browser plugin to add `Bypass-Key` header with value {bypass_value} to your requests. For more detail, visit https://platform.readme.trade.gov.uk/next-steps/put-a-service-under-maintenance/",
-            )
+            if target_group_type == "public":
+                self.io.info(
+                    f"\nUse a browser plugin to add `Bypass-Key` header with value {bypass_value} to your requests. For more detail, visit https://platform.readme.trade.gov.uk/next-steps/put-a-service-under-maintenance/",
+                )
 
             unique_sorted_host_headers = sorted(
                 list(
@@ -340,6 +380,15 @@ class MaintenancePage:
 
     def __remove_maintenance_page(self, listener_arn: str) -> dict[str, bool]:
         self.__clean_up_maintenance_page_rules(listener_arn, True)
+
+    def __remove_maintenance_page_from_listeners(self, listeners: list[tuple[str, str]]):
+        for listener_arn, target_group_type in listeners:
+            if target_group_type == "public":
+                self.__remove_maintenance_page(listener_arn)
+            else:
+                # The internal listener may not have a maintenance page if it was
+                # activated before the internal ALB existed, so don't fail if it's missing
+                self.__clean_up_maintenance_page_rules(listener_arn)
 
     def __get_maintenance_page_type(self, listener_arn: str) -> Union[str, None]:
         tag_descriptions = self.load_balancer.get_rules_tag_descriptions_by_listener_arn(

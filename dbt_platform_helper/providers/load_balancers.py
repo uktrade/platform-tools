@@ -39,7 +39,9 @@ class LoadBalancerProvider:
             self.session = get_aws_session_or_abort()
         return self.session.client(client)
 
-    def find_target_group(self, app: str, env: str, svc: str) -> str:
+    def find_target_group(
+        self, app: str, env: str, svc: str, target_group_type: str = "public"
+    ) -> str:
 
         application_key = "application"
         environment_key = "environment"
@@ -81,6 +83,8 @@ class LoadBalancerProvider:
                     tags.get(service_key) == svc
                     and tags.get(environment_key) == env
                     and tags.get(application_key) == app
+                    # Target groups without the tag pre-date the internal ALB and are public
+                    and tags.get("load-balancer-type", "public") == target_group_type
                 ):
                     target_group_arn = resource["ResourceARN"]
 
