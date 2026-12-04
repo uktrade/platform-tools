@@ -99,7 +99,7 @@ class AWSTestFixtures:
     ):
         if tags is None:
             tags = []
-    
+
         called_with = dict(
             Name=f"/{platform}/test-application/{env}/secrets/{secret.upper()}",
             Value=str(value),
@@ -126,7 +126,7 @@ class AWSTestFixtures:
 
         if tags is None:
             tags = []
-    
+
         tags = [{"Key": "copied-from", "Value": source}] + tags
         description = f"Copied from {source} environment."
         return AWSTestFixtures.put_parameter_called_with(

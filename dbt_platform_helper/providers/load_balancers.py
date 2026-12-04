@@ -366,7 +366,7 @@ class LoadBalancerProvider:
     ):
         if additional_tags is None:
             additional_tags = []
-            
+
         combined_conditions = [
             {
                 "Field": "source-ip",
