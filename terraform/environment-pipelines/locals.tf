@@ -162,7 +162,7 @@ locals {
       "o-hzyhz93zuk/r-*/ou-vjka-lgjua3ci/*" # dbt platform production
     ]
     non_prod = [
-      "o-hzyhz93zuk/r-*/ou-vjka-pdqz7890/*", # dbt patform non-prod
+      "o-hzyhz93zuk/r-*/ou-vjka-pdqz7890/*", # dbt platform non-prod
       "o-hzyhz93zuk/r-*/ou-vjka-usz556y0/*"  # sandbox
     ]
   }
