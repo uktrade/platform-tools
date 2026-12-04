@@ -26,12 +26,12 @@ class ALBRulesTestFixtures:
         source_ip=False,
     ):
 
-    if path_pattern is None:
-        path_pattern = ["/*"]
+        if path_pattern is None:
+            path_pattern = ["/*"]
 
-    if http_headers is None:
-        http_headers = []
-        
+        if http_headers is None:
+            http_headers = []
+
         conditions = [
             {
                 "Field": "host-header",
