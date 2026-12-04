@@ -1272,8 +1272,8 @@ data "aws_iam_policy_document" "extensions" {
       "sqs:CreateQueue"
     ]
 
-    resources = [
-      "arn:aws:sqs:eu-west-2:${data.aws_caller_identity.current.account_id}:*"
+    resources = [for env in local.environment_config :
+      "arn:aws:sqs:eu-west-2:${data.aws_caller_identity.current.account_id}:${var.application}-${env.name}-*"
     ]
   }
 
