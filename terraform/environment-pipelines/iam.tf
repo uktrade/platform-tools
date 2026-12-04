@@ -1257,6 +1257,12 @@ data "aws_iam_policy_document" "extensions" {
     resources = [
       "arn:aws:sns:eu-west-2:*"
     ]
+
+    condition {
+      test     = "ForAnyValue:StringLike"
+      variable = "aws:SourceOrgPaths"
+      values   = is_prod_account ? local.org_ids.prod : local.org_ids.non_prod
+    }
   }
 
   # SQS

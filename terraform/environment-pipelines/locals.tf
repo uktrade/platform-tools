@@ -152,4 +152,17 @@ locals {
 
   # cross account access does not allow the ListLayers action to be called to retrieve layer version dynamically, so hardcoding
   lambda_layer = "arn:aws:lambda:eu-west-2:763451185160:layer:python-requests:10"
+
+  is_prod_account = anytrue([
+    for env in local.environment_config : contains(["prod", "hotfix"], env.name)
+  ])
+  org_ids = {
+    prod = [
+      "o-hzyhz93zuk/r-*/ou-vjka-lgjua3ci/*" # dbt platform production
+    ]
+    non_prod = [
+      "o-hzyhz93zuk/r-*/ou-vjka-pdqz7890/*", # dbt patform non-prod
+      "o-hzyhz93zuk/r-*/ou-vjka-usz556y0/*"  # sandbox
+    ]
+  }
 }
