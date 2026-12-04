@@ -1260,7 +1260,7 @@ data "aws_iam_policy_document" "extensions" {
 
     condition {
       test     = "ForAnyValue:StringLike"
-      variable = "aws:SourceOrgPaths"
+      variable = "aws:PrincipalOrgPaths"
       values   = local.is_prod_account ? local.org_ids.prod : local.org_ids.non_prod
     }
   }
