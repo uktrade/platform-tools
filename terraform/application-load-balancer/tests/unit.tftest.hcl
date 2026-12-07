@@ -109,6 +109,20 @@ override_data {
   }
 }
 
+override_data {
+  target = data.aws_iam_policy_document.assume_read_secret
+  values = {
+    json = "{\"Sid\": \"PlaceholderPolicyDoesNotMatter\"}"
+  }
+}
+
+override_data {
+  target = data.aws_iam_policy_document.read_origin_verify_secret_permissions
+  values = {
+    json = "{\"Sid\": \"PlaceholderPolicyDoesNotMatter\"}"
+  }
+}
+
 
 variables {
   application    = "app"
@@ -1061,5 +1075,62 @@ run "existing_cdn_lists_match" {
   assert {
     condition     = length(aws_acm_certificate.certificate.subject_alternative_names) == 0
     error_message = "CDN domains should not be included in certificate SANs"
+  }
+}
+
+run "test_read_origin_secret_iam" {
+  command = plan
+
+  assert {
+    condition     = aws_iam_role.read_origin_verify_secret[""].name == "app-env-read-origin-verify-secret"
+    error_message = "Should be: 'app-env-read-origin-verify-secret'"
+  }
+  assert {
+    condition     = data.aws_iam_policy_document.assume_read_secret[""].statement[0].effect == "Allow"
+    error_message = "Should be: Allow"
+  }
+  assert {
+    condition     = one(data.aws_iam_policy_document.assume_read_secret[""].statement[0].actions) == "sts:AssumeRole"
+    error_message = "Should be: sts:AssumeRole"
+  }
+  assert {
+    condition     = one(data.aws_iam_policy_document.assume_read_secret[""].statement[0].principals).type == "AWS"
+    error_message = "Should be: AWS"
+  }
+  assert {
+    condition     = contains(one(data.aws_iam_policy_document.assume_read_secret[""].statement[0].principals).identifiers, "arn:aws:iam::123456789012:root")
+    error_message = "Should contain: arn:aws:iam::123456789012:root"
+  }
+  assert {
+    condition     = [for el in data.aws_iam_policy_document.assume_read_secret[""].statement[0].condition : el.test][0] == "ArnLike"
+    error_message = "Should be: ArnLike"
+  }
+  assert {
+    condition     = [for el in data.aws_iam_policy_document.assume_read_secret[""].statement[0].condition : el.variable][0] == "aws:PrincipalArn"
+    error_message = "Should be: aws:PrincipalArn"
+  }
+  assert {
+    condition = flatten([for el in data.aws_iam_policy_document.assume_read_secret[""].statement[0].condition : el.values][0]) == [
+      "arn:aws:iam::123456789012:role/github-oidc-platform-public-ingress-*-role"
+    ]
+    error_message = "Unexpected condition values"
+  }
+  assert {
+    condition     = data.aws_iam_policy_document.read_origin_verify_secret_permissions[""].statement[0].effect == "Allow"
+    error_message = "Should be: Allow"
+  }
+  assert {
+    condition = data.aws_iam_policy_document.read_origin_verify_secret_permissions[""].statement[0].actions == toset([
+      "secretsmanager:DescribeSecret",
+      "secretsmanager:GetSecretValue",
+      "secretsmanager:GetResourcePolicy"
+    ])
+    error_message = "Unexpected actions"
+  }
+  assert {
+    condition = data.aws_iam_policy_document.read_origin_verify_secret_permissions[""].statement[0].resources == toset([
+      "arn:aws:secretsmanager:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:secret:app-env-origin-verify-header-secret-*"
+    ])
+    error_message = "Unexpected resources"
   }
 }
