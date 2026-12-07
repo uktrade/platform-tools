@@ -630,6 +630,63 @@ resource "aws_wafv2_web_acl_association" "waf-alb-association" {
   web_acl_arn  = aws_wafv2_web_acl.waf-acl[""].arn
 }
 
+# Create role to allow platform-public-ingress to read origin verify secret
+resource "aws_iam_role" "read_origin_verify_secret" {
+  for_each           = toset(local.cdn_enabled ? [""] : [])
+  name               = "${var.application}-${var.environment}-read-origin-verify-secret"
+  assume_role_policy = data.aws_iam_policy_document.assume_read_secret[""].json
+  tags               = local.tags
+}
+
+data "aws_iam_policy_document" "assume_read_secret" {
+  for_each = toset(local.cdn_enabled ? [""] : [])
+  statement {
+    effect  = "Allow"
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::${var.dns_account_id}:root"]
+    }
+    condition {
+      test = "ArnLike"
+      values = [
+        "arn:aws:iam::${var.dns_account_id}:role/github-oidc-platform-public-ingress-*-role"
+      ]
+      variable = "aws:PrincipalArn"
+    }
+  }
+}
+
+resource "aws_iam_role_policy" "read_origin_verify_secret" {
+  for_each = toset(local.cdn_enabled ? [""] : [])
+  name     = "read-origin-verify-secret"
+  role     = aws_iam_role.read_origin_verify_secret[""].id
+  policy   = data.aws_iam_policy_document.read_origin_verify_secret_permissions[""].json
+}
+
+data "aws_iam_policy_document" "read_origin_verify_secret_permissions" {
+  for_each = toset(local.cdn_enabled ? [""] : [])
+  statement {
+    effect = "Allow"
+    actions = [
+      "secretsmanager:DescribeSecret",
+      "secretsmanager:GetSecretValue",
+      "secretsmanager:GetResourcePolicy"
+    ]
+    resources = [
+      "arn:aws:secretsmanager:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:secret:${var.application}-${var.environment}-origin-verify-header-secret-*"
+    ]
+  }
+  statement {
+    effect = "Allow"
+    actions = [
+      "kms:Decrypt"
+    ]
+    resources = [
+      aws_kms_key.origin_verify_secret_key[""].arn
+    ]
+  }
+}
 
 # These moved blocks are to prevent resources being recreated
 moved {
