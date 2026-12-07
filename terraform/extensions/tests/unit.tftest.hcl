@@ -383,7 +383,6 @@ override_data {
     json = "{\"Sid\": \"PlaceholderPolicyDoesNotMatter\"}"
   }
 }
-
 run "aws_ssm_parameter_unit_test" {
   command = plan
 
