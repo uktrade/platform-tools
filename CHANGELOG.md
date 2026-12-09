@@ -1,5 +1,19 @@
 # Changelog
 
+## [16.0.1](https://github.com/uktrade/platform-tools/compare/16.0.0...16.0.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* S3 lifecycle versioning error (off-ticket) ([#1751](https://github.com/uktrade/platform-tools/issues/1751)) ([ffcbb63](https://github.com/uktrade/platform-tools/commit/ffcbb635f927c5477230c3a346a8faa93e9fca17))
+
+
+### Dependencies
+
+* Bump slack-sdk from 3.46.0 to 3.47.0 in the minor-and-patch group ([#1732](https://github.com/uktrade/platform-tools/issues/1732)) ([a22ba7d](https://github.com/uktrade/platform-tools/commit/a22ba7d93e00cfa5ab8401ea41f19fa7a50b8f07))
+* Bump the minor-and-patch group across 2 directories with 1 update ([#1742](https://github.com/uktrade/platform-tools/issues/1742)) ([ac01095](https://github.com/uktrade/platform-tools/commit/ac01095dde0667686c52e94d781d1f242b20432c))
+* Bump the minor-and-patch group with 3 updates ([#1737](https://github.com/uktrade/platform-tools/issues/1737)) ([86e16d6](https://github.com/uktrade/platform-tools/commit/86e16d6984a71839cdaa4f422c10e749a06c256d))
+
 ## [16.0.0](https://github.com/uktrade/platform-tools/compare/15.38.0...16.0.0) (2026-11-18)
 
 
