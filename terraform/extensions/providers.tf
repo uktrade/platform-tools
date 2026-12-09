@@ -41,7 +41,7 @@ terraform {
     }
     datadog = {
       source                = "DataDog/datadog"
-      version               = "4.31.0"
+      version               = "4.32.0"
       configuration_aliases = [datadog.ddog]
     }
   }
