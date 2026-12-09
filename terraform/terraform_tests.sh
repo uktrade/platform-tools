@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 
-unit_test_files=$(find . -name "*tftest.hcl" | grep -v e2e-tests | sort)
+unit_test_files=($(find . -name "*tftest.hcl" | grep -v e2e-tests | sort))
 modules=""
 IFS=$'\n'
-for file in "$unit_test_files"
+for file in "${unit_test_files[@]}";
 do
   # Lose leading ./ and select the part before the tests directory
   module=$(echo "${file#./}" | awk -F "/tests/" '{print $1}')
