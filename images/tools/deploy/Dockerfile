@@ -2,7 +2,7 @@ FROM public.ecr.aws/amazonlinux/amazonlinux:2023-minimal
 
 ARG PLATFORM_HELPER_VERSION
 ARG PLATFORM_HELPER_VERSION_OVERRIDE
-ARG TERRAFORM_VERSION="1.15.7"
+ARG TERRAFORM_VERSION="1.15.7" # Consult DBTP-3714 before increasing this past 1.17.3
 ARG PYTHON_VERSION="3.12"
 
 RUN dnf install -y \
