@@ -97,6 +97,20 @@ override_data {
 }
 
 override_data {
+  target = data.aws_iam_policy_document.read_origin_verify_secret_assume
+  values = {
+    json = "{\"Sid\": \"ReadOriginVerifySecretAssumeRolePolicy\"}"
+  }
+}
+
+override_data {
+  target = data.aws_iam_policy_document.read_origin_verify_secret
+  values = {
+    json = "{\"Sid\": \"ReadOriginVerifySecretPolicy\"}"
+  }
+}
+
+override_data {
   target = data.aws_security_group.vpc_base_sg
   values = {
     id = "!abcd5f"
@@ -348,7 +362,13 @@ run "domain_length_validation_tests_succeed_with_empty_cdn_domains_list_in_confi
     condition     = local.domain_list == ""
     error_message = "Should be: \"\""
   }
+
+  assert {
+    condition     = length(aws_iam_role.read_origin_verify_secret) == 0
+    error_message = "Read role should not exist when the CDN is not enabled"
+  }
 }
+
 
 run "waf_and_rotate_lambda" {
   command = plan
@@ -856,6 +876,30 @@ run "waf_and_rotate_lambda" {
     condition     = aws_secretsmanager_secret_rotation.origin-verify-rotate-schedule[""].rotation_rules[0].automatically_after_days == 7
     error_message = "Invalid rotation_rules.automatically_after_days for aws_secretsmanager_secret_rotation.origin-verify-rotate-schedule"
   }
+
+  assert {
+    condition     = aws_iam_role.read_origin_verify_secret[""].name == "${var.application}-${var.environment}-read-origin-verify-secret"
+    error_message = "Invalid name for aws_iam_role.read_origin_verify_secret"
+  }
+
+  assert {
+    condition = anytrue([
+      for c in data.aws_iam_policy_document.read_origin_verify_secret_assume[""].statement[0].condition :
+      contains(c.values, "arn:aws:iam::${var.dns_account_id}:role/github-oidc-platform-public-ingress-*-role")
+    ])
+    error_message = "Read role should only trust the platform-public-ingress pipeline roles"
+  }
+
+  assert {
+    condition     = data.aws_iam_policy_document.read_origin_verify_secret[""].statement[0].actions == toset(["secretsmanager:DescribeSecret", "secretsmanager:GetSecretValue", "secretsmanager:GetResourcePolicy"])
+    error_message = "Read role should only be able to read the secret"
+  }
+
+  assert {
+    condition     = data.aws_iam_policy_document.read_origin_verify_secret[""].statement[1].actions == toset(["kms:Decrypt"])
+    error_message = "Read role should be able to decrypt the secret"
+  }
+
 }
 
 run "waf_and_rotate_lambda_no_cdn_domains" {
