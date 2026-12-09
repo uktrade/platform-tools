@@ -206,7 +206,7 @@ resource "aws_s3_bucket_lifecycle_configuration" "lifecycle-configuration" {
       }
 
       dynamic "noncurrent_version_expiration" {
-        for_each = var.config.versioning ? [1] : []
+        for_each = coalesce(var.config.versioning, false) ? [1] : []
 
         content {
           noncurrent_days = 1
