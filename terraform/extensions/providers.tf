@@ -36,10 +36,12 @@ provider "datadog" {
 }
 
 terraform {
+  required_version = "<= 1.17.3" # Consult DBTP-3714 before changing this
+
   required_providers {
     aws = {
       source  = "hashicorp/aws"
-      version = "~> 6"
+      version = "~> 6, <= 6.75.0" # Consult DBTP-3714 before changing this
       configuration_aliases = [
         aws.domain,
         aws.domain-cdn
@@ -47,7 +49,7 @@ terraform {
     }
     datadog = {
       source                = "DataDog/datadog"
-      version               = "4.25.0"
+      version               = "4.32.0"
       configuration_aliases = [datadog.ddog]
     }
   }

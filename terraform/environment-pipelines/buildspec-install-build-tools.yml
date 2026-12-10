@@ -4,7 +4,7 @@ env:
   parameter-store:
     SLACK_TOKEN: /codebuild/slack_oauth_token
   variables:
-    TERRAFORM_VERSION: 1.15.7
+    TERRAFORM_VERSION: 1.15.7 # Consult DBTP-3714 before increasing this past 1.17.3
   exported-variables:
     - SLACK_REF
 
