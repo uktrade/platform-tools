@@ -1,5 +1,23 @@
 # Changelog
 
+## [16.1.0](https://github.com/uktrade/platform-tools/compare/16.0.1...16.1.0) (2026-12-09)
+
+
+### Features
+
+* Add SNS and SQS capabilities (DBTP-3447) ([#1687](https://github.com/uktrade/platform-tools/issues/1687)) ([8ee2008](https://github.com/uktrade/platform-tools/commit/8ee20085bc42542ec102a6ba2139ae6626d0490b))
+
+
+### Bug Fixes
+
+* Remediate critical vulnerabilities found by Datadog Code Security (DBTP-3696) ([#1747](https://github.com/uktrade/platform-tools/issues/1747)) ([d3dddda](https://github.com/uktrade/platform-tools/commit/d3dddda249f974b8db20da5cbfce44630fc42dff))
+* Remediate high vulnerabilities found by Datadog Code Security (DBTP-3696) ([#1748](https://github.com/uktrade/platform-tools/issues/1748)) ([253504c](https://github.com/uktrade/platform-tools/commit/253504c258b1427b15adc1b08f44cba566872b23))
+
+
+### Dependencies
+
+* Bump the minor-and-patch group across 2 directories with 1 update ([#1750](https://github.com/uktrade/platform-tools/issues/1750)) ([5cdb8d6](https://github.com/uktrade/platform-tools/commit/5cdb8d6c3ad2cf7d7698e50e04961769976fb51a))
+
 ## [16.0.1](https://github.com/uktrade/platform-tools/compare/16.0.0...16.0.1) (2026-12-07)
 
 
