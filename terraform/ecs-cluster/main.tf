@@ -87,6 +87,19 @@ resource "aws_security_group" "environment_security_group" {
     }
   }
 
+  dynamic "ingress" {
+    for_each = var.alb_internal_security_group_id == null ? [] : [var.alb_internal_security_group_id]
+    content {
+      description = "Allow from internal ALB"
+      from_port   = 0
+      to_port     = 0
+      protocol    = "-1"
+      security_groups = [
+        ingress.value
+      ]
+    }
+  }
+
   ingress {
     description = "Ingress from other containers in the same security group"
     from_port   = 0

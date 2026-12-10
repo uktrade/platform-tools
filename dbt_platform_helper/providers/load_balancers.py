@@ -39,7 +39,9 @@ class LoadBalancerProvider:
             self.session = get_aws_session_or_abort()
         return self.session.client(client)
 
-    def find_target_group(self, app: str, env: str, svc: str) -> str:
+    def find_target_group(
+        self, app: str, env: str, svc: str, target_group_type: str = "public"
+    ) -> str:
 
         application_key = "application"
         environment_key = "environment"
@@ -81,6 +83,8 @@ class LoadBalancerProvider:
                     tags.get(service_key) == svc
                     and tags.get(environment_key) == env
                     and tags.get(application_key) == app
+                    # Target groups without the tag pre-date the internal ALB and are public
+                    and tags.get("load-balancer-type", "public") == target_group_type
                 ):
                     target_group_arn = resource["ResourceARN"]
 
@@ -145,8 +149,10 @@ class LoadBalancerProvider:
 
         return listeners
 
-    def get_https_listener_for_application(self, app: str, env: str) -> str:
-        load_balancer_arn = self.get_load_balancer_for_application(app, env)
+    def get_https_listener_for_application(
+        self, app: str, env: str, scheme: str = "internet-facing"
+    ) -> str:
+        load_balancer_arn = self.get_load_balancer_for_application(app, env, scheme)
         self.io.debug(f"Load Balancer ARN: {load_balancer_arn}")
         listeners = self.get_listeners_for_load_balancer(load_balancer_arn)
 
@@ -162,17 +168,23 @@ class LoadBalancerProvider:
 
         return listener_arn
 
-    def get_load_balancers(self) -> list[dict]:
+    def get_load_balancers(self, scheme: str = None) -> list[dict]:
         load_balancers = []
         paginator = self.evlb_client.get_paginator("describe_load_balancers")
         page_iterator = paginator.paginate()
         for page in page_iterator:
-            load_balancers.extend(lb["LoadBalancerArn"] for lb in page["LoadBalancers"])
+            load_balancers.extend(
+                lb["LoadBalancerArn"]
+                for lb in page["LoadBalancers"]
+                if scheme is None or lb.get("Scheme") == scheme
+            )
 
         return load_balancers
 
-    def get_load_balancer_for_application(self, app: str, env: str) -> str:
-        load_balancers = self.get_load_balancers()
+    def get_load_balancer_for_application(
+        self, app: str, env: str, scheme: str = "internet-facing"
+    ) -> str:
+        load_balancers = self.get_load_balancers(scheme)
         tag_descriptions = []
         for i in range(0, len(load_balancers), 20):
             chunk = load_balancers[i : i + 20]

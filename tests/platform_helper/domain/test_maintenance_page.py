@@ -10,6 +10,7 @@ from botocore.exceptions import ClientError
 from moto import mock_aws
 
 from dbt_platform_helper.domain.maintenance_page import *
+from dbt_platform_helper.providers.load_balancers import LoadBalancerNotFoundException
 from dbt_platform_helper.utils.application import Application
 
 app = "test-application"
@@ -796,9 +797,17 @@ class MaintenancePageMocks:
         }
 
     def __initialise_load_balancer_return_values(self, **kwargs):
-        self.load_balancer.get_https_listener_for_application.return_value = kwargs.get(
-            "get_https_listener_for_application", "https_listener"
-        )
+        public_listener = kwargs.get("get_https_listener_for_application", "https_listener")
+        internal_listener = kwargs.get("internal_https_listener")
+
+        def get_https_listener(app, env, scheme="internet-facing"):
+            if scheme == "internet-facing":
+                return public_listener
+            if internal_listener:
+                return internal_listener
+            raise LoadBalancerNotFoundException(app, env)
+
+        self.load_balancer.get_https_listener_for_application.side_effect = get_https_listener
         self.load_balancer.get_rules_tag_descriptions_by_listener_arn.return_value = kwargs.get(
             "get_rules_tag_descriptions_by_listener_arn",
             [
@@ -855,7 +864,7 @@ class TestActivateMethod:
         provider = MaintenancePage(**maintenance_mocks.params())
         provider.activate(env, svc, template, vpc)
 
-        maintenance_mocks.load_balancer.get_https_listener_for_application.assert_called_with(
+        maintenance_mocks.load_balancer.get_https_listener_for_application.assert_any_call(
             "test-application", "development"
         )
         maintenance_mocks.load_balancer.get_rules_tag_descriptions_by_listener_arn.assert_called_with(
@@ -865,7 +874,7 @@ class TestActivateMethod:
             vpc, maintenance_mocks.application.environments["development"]
         )
         maintenance_mocks.load_balancer.find_target_group.assert_called_with(
-            "test-application", "development", "web"
+            "test-application", "development", "web", "public"
         )
         maintenance_mocks.load_balancer.get_host_header_conditions.assert_called_with(
             "https_listener",
@@ -1000,7 +1009,7 @@ class TestActivateMethod:
         provider = MaintenancePage(**maintenance_mocks.params())
         provider.activate(env, svc, template, vpc)
 
-        maintenance_mocks.load_balancer.get_https_listener_for_application.assert_called_with(
+        maintenance_mocks.load_balancer.get_https_listener_for_application.assert_any_call(
             "test-application", "development"
         )
         maintenance_mocks.load_balancer.get_rules_tag_descriptions_by_listener_arn.assert_called_with(
@@ -1010,7 +1019,7 @@ class TestActivateMethod:
             vpc, maintenance_mocks.application.environments["development"]
         )
         maintenance_mocks.load_balancer.find_target_group.assert_called_with(
-            "test-application", "development", "web"
+            "test-application", "development", "web", "public"
         )
         maintenance_mocks.load_balancer.get_host_header_conditions.assert_called_with(
             "https_listener",
@@ -1149,7 +1158,7 @@ class TestActivateMethod:
         provider = MaintenancePage(**maintenance_mocks.params())
         provider.activate(env, svc, template, vpc)
 
-        maintenance_mocks.load_balancer.get_https_listener_for_application.assert_called_with(
+        maintenance_mocks.load_balancer.get_https_listener_for_application.assert_any_call(
             "test-application", "development"
         )
         maintenance_mocks.load_balancer.get_rules_tag_descriptions_by_listener_arn.assert_called_with(
@@ -1185,7 +1194,7 @@ class TestActivateMethod:
         provider = MaintenancePage(**maintenance_mocks.params())
         provider.activate(env, svc, template, vpc)
 
-        maintenance_mocks.load_balancer.get_https_listener_for_application.assert_called_with(
+        maintenance_mocks.load_balancer.get_https_listener_for_application.assert_any_call(
             "test-application", "development"
         )
         maintenance_mocks.load_balancer.get_rules_tag_descriptions_by_listener_arn.assert_called_with(
@@ -1251,7 +1260,7 @@ class TestActivateMethod:
         provider = MaintenancePage(**maintenance_mocks.params())
         provider.activate(env, services, template, vpc)
 
-        maintenance_mocks.load_balancer.get_https_listener_for_application.assert_called_with(
+        maintenance_mocks.load_balancer.get_https_listener_for_application.assert_any_call(
             "test-application", "development"
         )
         maintenance_mocks.load_balancer.get_rules_tag_descriptions_by_listener_arn.assert_called_with(
@@ -1262,8 +1271,8 @@ class TestActivateMethod:
         )
         maintenance_mocks.load_balancer.find_target_group.assert_has_calls(
             [
-                call("test-application", "development", "web"),
-                call("test-application", "development", "web2"),
+                call("test-application", "development", "web", "public"),
+                call("test-application", "development", "web2", "public"),
             ]
         )
         maintenance_mocks.load_balancer.get_host_header_conditions.assert_called_with(
@@ -1436,7 +1445,7 @@ class TestActivateMethod:
         provider = MaintenancePage(**maintenance_mocks.params())
         provider.activate(env, svc, template, vpc)
 
-        maintenance_mocks.load_balancer.get_https_listener_for_application.assert_called_with(
+        maintenance_mocks.load_balancer.get_https_listener_for_application.assert_any_call(
             "test-application", "development"
         )
         maintenance_mocks.load_balancer.get_rules_tag_descriptions_by_listener_arn.assert_called_with(
@@ -1446,7 +1455,7 @@ class TestActivateMethod:
             vpc, maintenance_mocks.application.environments["development"]
         )
         maintenance_mocks.load_balancer.find_target_group.assert_called_with(
-            "test-application", "development", "web"
+            "test-application", "development", "web", "public"
         )
         maintenance_mocks.load_balancer.get_host_header_conditions.assert_not_called()
         maintenance_mocks.load_balancer.create_header_rule.assert_not_called()
@@ -1507,8 +1516,8 @@ class TestActivateMethod:
         provider.activate(env, services, template, vpc)
         maintenance_mocks.load_balancer.find_target_group.assert_has_calls(
             [
-                call("test-application", "development", "web"),
-                call("test-application", "development", "api"),
+                call("test-application", "development", "web", "public"),
+                call("test-application", "development", "api", "public"),
             ]
         )
 
@@ -1702,7 +1711,7 @@ class TestDeactivateCommand:
 
         provider.deactivate(env)
 
-        maintenance_mocks.load_balancer.get_https_listener_for_application.assert_called_with(
+        maintenance_mocks.load_balancer.get_https_listener_for_application.assert_any_call(
             "test-application", "development"
         )
         maintenance_mocks.load_balancer.get_rules_tag_descriptions_by_listener_arn.assert_called_with(
@@ -1738,7 +1747,7 @@ class TestDeactivateCommand:
 
         provider.deactivate(env)
 
-        maintenance_mocks.load_balancer.get_https_listener_for_application.assert_called_with(
+        maintenance_mocks.load_balancer.get_https_listener_for_application.assert_any_call(
             "test-application", "development"
         )
         maintenance_mocks.load_balancer.get_rules_tag_descriptions_by_listener_arn.assert_called_with(
@@ -1769,7 +1778,7 @@ class TestDeactivateCommand:
 
         provider.deactivate(env)
 
-        maintenance_mocks.load_balancer.get_https_listener_for_application.assert_called_with(
+        maintenance_mocks.load_balancer.get_https_listener_for_application.assert_any_call(
             "test-application", "development"
         )
         maintenance_mocks.load_balancer.get_rules_tag_descriptions_by_listener_arn.assert_called_with(
@@ -1801,7 +1810,7 @@ class TestDeactivateCommand:
         with pytest.raises(ListenerRuleNotFoundException):
             provider.deactivate(env)
 
-        maintenance_mocks.load_balancer.get_https_listener_for_application.assert_called_with(
+        maintenance_mocks.load_balancer.get_https_listener_for_application.assert_any_call(
             "test-application", "development"
         )
         maintenance_mocks.load_balancer.get_rules_tag_descriptions_by_listener_arn.assert_called_with(
@@ -1816,3 +1825,118 @@ class TestDeactivateCommand:
             "There is currently a 'default' maintenance page, would you like to remove it?"
         )
         maintenance_mocks.io.info.assert_not_called()
+
+
+class TestInternalListener:
+    """The maintenance page goes on both ALBs so it works whichever one
+    CloudFront uses."""
+
+    @patch(
+        "dbt_platform_helper.domain.maintenance_page.random.choices", return_value=["a", "b", "c"]
+    )
+    def test_activate_adds_maintenance_page_to_public_and_internal_listeners(self, random_mock):
+        maintenance_mocks = MaintenancePageMocks(app, internal_https_listener="internal_listener")
+        maintenance_mocks.load_balancer.find_target_group.side_effect = (
+            lambda app, env, svc, target_group_type: f"{svc}-{target_group_type}-tg"
+        )
+
+        MaintenancePage(**maintenance_mocks.params()).activate(env, svc, template, vpc)
+
+        maintenance_mocks.load_balancer.find_target_group.assert_has_calls(
+            [
+                call("test-application", "development", "web", "public"),
+                call("test-application", "development", "web", "internal"),
+            ]
+        )
+        maintenance_page_listeners = [
+            c.kwargs["listener_arn"]
+            for c in maintenance_mocks.load_balancer.create_rule.call_args_list
+        ]
+        assert maintenance_page_listeners == ["https_listener", "internal_listener"]
+        header_rule_target_groups = {
+            (c.args[0], c.args[1])
+            for c in maintenance_mocks.load_balancer.create_header_rule.call_args_list
+        }
+        assert header_rule_target_groups == {
+            ("https_listener", "web-public-tg"),
+            ("internal_listener", "web-internal-tg"),
+        }
+
+        # one bypass key for both ALBs, shown once
+        random_mock.assert_called_once()
+        bypass_messages = [
+            c for c in maintenance_mocks.io.info.call_args_list if "Bypass-Key" in c.args[0]
+        ]
+        assert len(bypass_messages) == 1
+
+    @patch(
+        "dbt_platform_helper.domain.maintenance_page.random.choices", return_value=["a", "b", "c"]
+    )
+    def test_activate_cleans_up_public_listener_when_internal_listener_fails(self, random_mock):
+        maintenance_mocks = MaintenancePageMocks(app, internal_https_listener="internal_listener")
+
+        def create_rule(listener_arn, **kwargs):
+            if listener_arn == "internal_listener":
+                raise Exception("internal listener failure")
+
+        maintenance_mocks.load_balancer.create_rule.side_effect = create_rule
+
+        with pytest.raises(FailedToActivateMaintenancePageException):
+            MaintenancePage(**maintenance_mocks.params()).activate(env, svc, template, vpc)
+
+        cleaned_listeners = [
+            c.args[0]
+            for c in maintenance_mocks.load_balancer.get_rules_tag_descriptions_by_listener_arn.call_args_list
+        ]
+        assert "internal_listener" in cleaned_listeners
+        assert cleaned_listeners[-1] == "https_listener"
+
+    def test_deactivate_removes_maintenance_page_from_both_listeners(self):
+        maintenance_page_rules = [
+            {
+                "ResourceArn": "rule_arn",
+                "Tags": [
+                    {"Key": "name", "Value": "MaintenancePage"},
+                    {"Key": "type", "Value": "default"},
+                ],
+            }
+        ]
+        maintenance_mocks = MaintenancePageMocks(
+            app,
+            internal_https_listener="internal_listener",
+            get_rules_tag_descriptions_by_listener_arn=maintenance_page_rules,
+        )
+        maintenance_mocks.load_balancer.delete_listener_rule_by_tags.return_value = (
+            maintenance_page_rules
+        )
+
+        MaintenancePage(**maintenance_mocks.params()).deactivate(env)
+
+        maintenance_mocks.load_balancer.get_rules_tag_descriptions_by_listener_arn.assert_has_calls(
+            [call("https_listener"), call("internal_listener")]
+        )
+
+    def test_deactivate_does_not_fail_when_internal_listener_has_no_maintenance_page(self):
+        public_rules = [
+            {
+                "ResourceArn": "rule_arn",
+                "Tags": [
+                    {"Key": "name", "Value": "MaintenancePage"},
+                    {"Key": "type", "Value": "default"},
+                ],
+            }
+        ]
+        maintenance_mocks = MaintenancePageMocks(app, internal_https_listener="internal_listener")
+        maintenance_mocks.load_balancer.get_rules_tag_descriptions_by_listener_arn.side_effect = (
+            lambda listener_arn: (public_rules if listener_arn == "https_listener" else [])
+        )
+        maintenance_mocks.load_balancer.delete_listener_rule_by_tags.side_effect = (
+            lambda rules, name: (rules if name == "MaintenancePage" else [])
+        )
+
+        MaintenancePage(**maintenance_mocks.params()).deactivate(env)
+
+        maintenance_mocks.io.info.assert_called_with(
+            "Maintenance page removed from environment development in "
+            "application test-application",
+        )

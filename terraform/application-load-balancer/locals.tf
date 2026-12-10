@@ -55,6 +55,7 @@ locals {
 
   # calculate a few load balancer details
   # alb_details = {alb_name = "name", alb_id = "id", listener_id = "id"}
+
   alb_details = try(
     regex(":listener\\/app\\/(?P<alb_name>[^\\/]+)\\/(?P<alb_id>[^\\/]+)\\/(?P<listener_id>[^\\/]+)$", aws_lb_listener.alb-listener["https"].arn),
     {
@@ -64,6 +65,18 @@ locals {
     }
   )
 
+  internal_alb_details = try(
+    regex(":listener\\/app\\/(?P<alb_name>[^\\/]+)\\/(?P<alb_id>[^\\/]+)\\/(?P<listener_id>[^\\/]+)$", aws_lb_listener.internal.arn),
+    {
+      alb_name    = null
+      alb_id      = null
+      listener_id = null
+    }
+  )
+
   # Validate if the 'service-deployment-mode' property from platform-config.yml is set to a non-copilot mode for the current environment
   non_copilot_service_deployment_mode = var.service_deployment_mode == "dual-deploy-copilot-traffic" || var.service_deployment_mode == "dual-deploy-platform-traffic" || var.service_deployment_mode == "platform" ? 1 : 0
+
+  access_logs_bucket = var.environment == "prod" ? "alb-access-logs-prod-812359060647-eu-west-2-an" : "alb-access-logs-non-prod-812359060647-eu-west-2-an"
+  access_logs_prefix = "${var.application}/${var.environment}"
 }

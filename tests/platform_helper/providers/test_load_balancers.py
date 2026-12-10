@@ -25,12 +25,13 @@ def _create_subnet(session):
     )
 
 
-def _create_load_balancer(session):
+def _create_load_balancer(session, name="test-load-balancer", scheme="internet-facing"):
     _, subnet_id = _create_subnet(session)
     elbv2_client = session.client("elbv2")
     return elbv2_client.create_load_balancer(
-        Name="test-load-balancer",
+        Name=name,
         Subnets=[subnet_id],
+        Scheme=scheme,
         Tags=[
             {"Key": "copilot-application", "Value": "test-application"},
             {"Key": "copilot-environment", "Value": "development"},
@@ -75,7 +76,9 @@ def _create_listener_with_cert(session, is_default=True, load_balancer_arn=None)
     return certificate_arn, listener_arn, load_balancer_arn
 
 
-def _create_target_group(session, service_name="web", target_group_name="web-target-group"):
+def _create_target_group(
+    session, service_name="web", target_group_name="web-target-group", load_balancer_type=None
+):
     ec2_client = session.client("ec2")
     vpc_response = ec2_client.create_vpc(CidrBlock="10.0.0.0/16")
     vpc_id = vpc_response["Vpc"]["VpcId"]
@@ -85,6 +88,8 @@ def _create_target_group(session, service_name="web", target_group_name="web-tar
         {"Key": "environment", "Value": "development"},
         {"Key": "service", "Value": service_name},
     ]
+    if load_balancer_type:
+        tags.append({"Key": "load-balancer-type", "Value": load_balancer_type})
 
     kwargs = {
         "Name": target_group_name,
@@ -322,6 +327,44 @@ def test_find_target_group_ignores_target_group_without_load_balancer(mock_appli
 
 
 @mock_aws
+def test_find_target_group_defaults_to_public_target_group(mock_application):
+    session = mock_application.environments["development"].session
+
+    _create_service_deployment_mode(session)
+    internal_lb_arn = _create_load_balancer(session, name="test-internal", scheme="internal")
+    internal_tg_arn = _create_target_group(session, "web", "web-itg", load_balancer_type="internal")
+    _create_listener(session, internal_lb_arn, internal_tg_arn)
+    public_lb_arn = _create_load_balancer(session, name="test-public")
+    public_tg_arn = _create_target_group(session, "web", "web-tg")
+    _create_listener(session, public_lb_arn, public_tg_arn)
+
+    alb_provider = LoadBalancerProvider(session, Mock())
+    result = alb_provider.find_target_group("test-application", "development", "web")
+
+    assert result == public_tg_arn
+
+
+@mock_aws
+def test_find_target_group_with_internal_target_group_type(mock_application):
+    session = mock_application.environments["development"].session
+
+    _create_service_deployment_mode(session)
+    public_lb_arn = _create_load_balancer(session, name="test-public")
+    public_tg_arn = _create_target_group(session, "web", "web-tg")
+    _create_listener(session, public_lb_arn, public_tg_arn)
+    internal_lb_arn = _create_load_balancer(session, name="test-internal", scheme="internal")
+    internal_tg_arn = _create_target_group(session, "web", "web-itg", load_balancer_type="internal")
+    _create_listener(session, internal_lb_arn, internal_tg_arn)
+
+    alb_provider = LoadBalancerProvider(session, Mock())
+    result = alb_provider.find_target_group(
+        "test-application", "development", "web", target_group_type="internal"
+    )
+
+    assert result == internal_tg_arn
+
+
+@mock_aws
 def test_find_target_group_not_found(mock_application):
     session = mock_application.environments["development"].session
 
@@ -412,6 +455,60 @@ def test_get_load_balancer_for_application(mock_application):
     result = alb_provider.get_load_balancer_for_application("test-application", "development")
 
     assert result == lb_arn
+
+
+@mock_aws
+def test_get_load_balancer_for_application_defaults_to_internet_facing(mock_application):
+    session = mock_application.environments["development"].session
+    _create_load_balancer(session, name="test-internal", scheme="internal")
+    public_lb_arn = _create_load_balancer(session, name="test-public")
+
+    alb_provider = LoadBalancerProvider(session)
+    result = alb_provider.get_load_balancer_for_application("test-application", "development")
+
+    assert result == public_lb_arn
+
+
+@mock_aws
+def test_get_load_balancer_for_application_with_internal_scheme(mock_application):
+    session = mock_application.environments["development"].session
+    _create_load_balancer(session, name="test-public")
+    internal_lb_arn = _create_load_balancer(session, name="test-internal", scheme="internal")
+
+    alb_provider = LoadBalancerProvider(session)
+    result = alb_provider.get_load_balancer_for_application(
+        "test-application", "development", scheme="internal"
+    )
+
+    assert result == internal_lb_arn
+
+
+@mock_aws
+def test_get_load_balancer_for_application_raises_when_scheme_not_found(mock_application):
+    session = mock_application.environments["development"].session
+    _create_load_balancer(session)
+
+    alb_provider = LoadBalancerProvider(session)
+    with pytest.raises(LoadBalancerNotFoundException):
+        alb_provider.get_load_balancer_for_application(
+            "test-application", "development", scheme="internal"
+        )
+
+
+@mock_aws
+def test_get_https_listener_for_application_with_internal_scheme(mock_application):
+    session = mock_application.environments["development"].session
+    _create_listener(session, _create_load_balancer(session, name="test-public"))
+    internal_listener_arn, _ = _create_listener(
+        session, _create_load_balancer(session, name="test-internal", scheme="internal")
+    )
+
+    alb_provider = LoadBalancerProvider(session)
+    result = alb_provider.get_https_listener_for_application(
+        "test-application", "development", scheme="internal"
+    )
+
+    assert result == internal_listener_arn
 
 
 @mock_aws
