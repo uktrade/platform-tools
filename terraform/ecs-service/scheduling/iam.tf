@@ -77,8 +77,11 @@ resource "aws_iam_policy" "state_machine_policy" {
 }
 
 data "aws_iam_policy_document" "state_machine_permissions" {
-  # checkov:skip=CKV_AWS_111: Fix is tracked in DBTP-3234.
-  # checkov:skip=CKV_AWS_356: Fix is tracked in DBTP-3234.
+  # checkov:skip=CKV_AWS_111: Wildcard on log write permissions
+  # checkov:skip=CKV_AWS_356: Wildcard on log write permissions
+  # AWS documents CloudWatch Logs actions as requiring wildcard resources
+  # because they operate on the log delivery APIs rather than directly on a specific log group ARN.
+  # https://docs.aws.amazon.com/step-functions/latest/dg/cw-logs.html
 
   statement {
     effect = "Allow"

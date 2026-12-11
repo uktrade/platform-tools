@@ -83,3 +83,15 @@ repos:
       - id: run-security-scan
         verbose: false
         args: [--verbose]
+  - repo: https://github.com/bridgecrewio/checkov.git
+    rev: 7e4d52326380c54f2d9ad33fa8991933bc6d8c46  # frozen: 3.3.8
+    hooks:
+      - id: checkov
+        stages: ["manual"]
+        # args:
+          # - --baseline
+          # - .checkov.baseline
+          # - --skip-path
+          # - pre-commit-venv
+          # - --config-file
+          # - ./sre-code-testing-tools/generic/.checkov.yaml
