@@ -1,6 +1,16 @@
+resource "aws_kms_key" "scheduler" {
+  description             = "KMS key for EventBridge Scheduler"
+  deletion_window_in_days = 30
+  enable_key_rotation     = true
+}
+
+resource "aws_kms_alias" "scheduler" {
+  name          = "alias/eventbridge-scheduler"
+  target_key_id = aws_kms_key.scheduler.key_id
+}
+
 ### Eventbridge
 resource "aws_scheduler_schedule" "this" {
-  # checkov:skip=CKV_AWS_297: Fix is tracked in DBTP-3234.
 
   schedule_expression = var.schedule == "none" ? "rate(5 minutes)" : local.schedule_expression
 
@@ -18,6 +28,8 @@ resource "aws_scheduler_schedule" "this" {
   group_name = "default"
 
   state = var.schedule == "none" ? "DISABLED" : "ENABLED"
+
+  kms_key_arn = aws_kms_key.scheduler.arn
 
 }
 
