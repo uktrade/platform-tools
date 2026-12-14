@@ -775,10 +775,7 @@ resource "aws_iam_role_policy" "ec2_access" {
 }
 
 data "aws_iam_policy_document" "ec2_access" {
-  # checkov:skip=CKV_AWS_111: Wildcard on ec2 actions
-  # checkov:skip=CKV_AWS_356: Wildcard on ec2 actions
-  # Currently, the Amazon EC2 Describe* API actions do not support resource-level permissions. For more information:
-  # https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/iam-policies-for-amazon-ec2.html#control-access-with-tags
+
 
   statement {
     effect = "Allow"
