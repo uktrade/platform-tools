@@ -39,13 +39,17 @@ If you are migrating a service to DBT PaaS, [GOV.UK PaaS to DBT PaaS Migration](
 4. Install pre-commit hook:
 
     ```shell
-    poetry run pre-commit install
+    pre-commit install --install-hooks --overwrite -t commit-msg -t pre-commit -t pre-push
     ```
 
 5. (Optional) Enable more detailed Debug logging
    ```shell
    export DEBUG=True
    ```
+
+### Code quality checks and pre-commit hooks
+Various pre-commit hooks run 
+
 ### Platform Helper architecture
 
 `platform-helper` is split into the following layers:
