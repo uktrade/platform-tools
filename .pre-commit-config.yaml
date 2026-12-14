@@ -17,6 +17,7 @@ repos:
     rev: v2.2.0
     hooks:
       - id: autoflake
+        name: Autoflake variable and import cleanup
         args:
           [
             "--in-place",
@@ -27,6 +28,7 @@ repos:
     rev: 5.12.0
     hooks:
       - id: isort
+        name: Sort imports
         args: [--force-single-line-imports, --profile, black]
   - repo: https://github.com/myint/docformatter.git
     rev: v1.7.7
@@ -43,6 +45,7 @@ repos:
     rev: "1.0.6"
     hooks:
       - id: flynt
+        name: F-string formatter
   # - repo: local
   #   hooks:
   #     - id: docs
