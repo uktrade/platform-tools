@@ -47,9 +47,9 @@ If you are migrating a service to DBT PaaS, [GOV.UK PaaS to DBT PaaS Migration](
    export DEBUG=True
    ```
 
-### Code quality checks and pre-commit hooks
+### Code quality checks and running the pre-commit hooks
 
-As is standard across the organisation, various pre-commit hooks run before commit and push to the remote branch.  These lint the code and flag security issues.
+As is standard across the organisation, various hooks run before commit and push to the remote branch.  These lint the code and flag security issues.
 
 In case of difficulties with the hooks (such as whitespace issues with the `Generate command docs` hook), check the following in your working environment:
 
