@@ -192,7 +192,7 @@ data "aws_iam_policy_document" "ecs_service_access_for_codebase" {
       "kms:DeleteAlias",
     ]
     resources = [
-      "arn:aws:kms:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:alias/${var.args.application}-${var.environment}-*-ecs-service-logs-key",
+      "arn:aws:kms:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:alias/${var.args.application}-${var.environment}-*-ecs-service-logs-key"
     ]
   }
 
