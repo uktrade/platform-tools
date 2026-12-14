@@ -771,8 +771,10 @@ resource "aws_iam_role_policy" "ec2_access" {
 }
 
 data "aws_iam_policy_document" "ec2_access" {
-  # checkov:skip=CKV_AWS_111: Fix is tracked in DBTP-3234.
-  # checkov:skip=CKV_AWS_356: Fix is tracked in DBTP-3234.
+  # checkov:skip=CKV_AWS_111: Wildcard on ec2 actions
+  # checkov:skip=CKV_AWS_356: Wildcard on ec2 actions
+  # Currently, the Amazon EC2 Describe* API actions do not support resource-level permissions. For more information:
+  # https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/iam-policies-for-amazon-ec2.html#control-access-with-tags
 
   statement {
     effect = "Allow"
@@ -785,18 +787,30 @@ data "aws_iam_policy_document" "ec2_access" {
   }
 
   statement {
+    sid = "AllowResourcelessEC2DescribeActions"
     actions = [
       "ec2:DescribeVpcs",
       "ec2:DescribeSecurityGroups",
       "ec2:DescribeSecurityGroupRules",
       "ec2:DescribeSubnets",
-      "ec2:CreateSecurityGroup",
-      "ec2:AuthorizeSecurityGroupEgress",
-      "ec2:RevokeSecurityGroupEgress",
-      "ec2:CreateTags"
     ]
     resources = [
       "*"
+    ]
+  }
+
+  statement {
+    sid = "AllowDeploySecurityGroups"
+    actions = [
+      "ec2:CreateSecurityGroup",
+      "ec2:AuthorizeSecurityGroupEgress",
+      "ec2:RevokeSecurityGroupEgress",
+      "ec2:CreateTags",
+    ]
+    resources = [
+      "arn:aws:ec2:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:security-group/*",
+      "arn:aws:ec2:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:security-group-rule/*",
+      "arn:aws:ec2:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:vpc/*",
     ]
   }
 }
