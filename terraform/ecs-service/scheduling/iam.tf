@@ -79,7 +79,7 @@ resource "aws_iam_policy" "state_machine_policy" {
 data "aws_iam_policy_document" "state_machine_permissions" {
   # checkov:skip=CKV_AWS_111: Wildcard on log write permissions
   # checkov:skip=CKV_AWS_356: Wildcard on log write permissions
-  # AWS documents CloudWatch Logs actions as requiring wildcard resources
+  # AWS documents the CloudWatch Logs actions for step functions as requiring wildcard resources
   # because they operate on the log delivery APIs rather than directly on a specific log group ARN.
   # https://docs.aws.amazon.com/step-functions/latest/dg/cw-logs.html
 
