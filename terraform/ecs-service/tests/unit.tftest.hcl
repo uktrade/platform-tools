@@ -800,7 +800,7 @@ run "test_scheduling_module_is_created_for_scheduled_job" {
     }
 
     scheduled_job_image_tag    = null
-    scheduled_job_image_digest = "some-digest"
+    scheduled_job_image_digest = "sha256:c5f871bc78123d8d8f3529bb7d553738423e5abcfda431f0a7fb2f5d4ff8862e"
 
   }
 
@@ -847,7 +847,7 @@ run "test_conditionally_creates_resources_for_a_scheduled_job" {
     }
 
     scheduled_job_image_tag    = null
-    scheduled_job_image_digest = "some-digest"
+    scheduled_job_image_digest = "sha256:c5f871bc78123d8d8f3529bb7d553738423e5abcfda431f0a7fb2f5d4ff8862e"
   }
 
   assert {
@@ -952,7 +952,7 @@ run "test_ecs_task_default_platform_is_x86_64" {
     }
 
     scheduled_job_image_tag    = null
-    scheduled_job_image_digest = "some-digest"
+    scheduled_job_image_digest = "sha256:c5f871bc78123d8d8f3529bb7d553738423e5abcfda431f0a7fb2f5d4ff8862e"
   }
 
   assert {
@@ -1008,7 +1008,7 @@ run "test_scheduled_job_requires_image_digest_variable" {
 run "test_non_scheduled_job_service_does_not_require_image_digest_variable" {
   command = plan
   variables {
-    scheduled_job_image_digest = "some-digest"
+    scheduled_job_image_digest = "sha256:c5f871bc78123d8d8f3529bb7d553738423e5abcfda431f0a7fb2f5d4ff8862e"
   }
 
   expect_failures = [var.scheduled_job_image_digest]
