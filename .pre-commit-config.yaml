@@ -88,10 +88,11 @@ repos:
     hooks:
       - id: checkov
         name: Checkov Terraform
+        always_run: true
         files: \.tf$
         exclude: (^|/)(tests|fixtures)/
         args:
-          - --framework-terraform
+          - --framework=terraform
           - --skip-path=(^|/)(tests|fixtures)/
         stages: ["pre-commit", "manual"]
   - repo: https://github.com/bridgecrewio/checkov.git
@@ -99,9 +100,10 @@ repos:
     hooks:
       - id: checkov
         name: Checkov Dockerfile
+        always_run: true
         exclude: (^|/)(tests|fixtures)/
         args:
-          - --framework-dockerfile
+          - --framework=dockerfile
           - --soft-fail
           - --skip-path=(^|/)(tests|fixtures)/
         verbose: true
