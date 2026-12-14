@@ -15,7 +15,7 @@ data "aws_iam_policy_document" "scheduler_key_policy" {
       type        = "AWS"
     }
 
-    resources = [aws_kms_key.kms_key.arn]
+    resources = [aws_kms_key.scheduler.arn]
   }
 
   statement {
@@ -37,7 +37,7 @@ data "aws_iam_policy_document" "scheduler_key_policy" {
       variable = "aws:PrincipalArn"
     }
 
-    resources = [aws_kms_key.kms_key.arn]
+    resources = [aws_kms_key.scheduler.arn]
   }
 }
 
