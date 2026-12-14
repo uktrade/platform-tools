@@ -4,6 +4,48 @@ resource "aws_kms_key" "scheduler" {
   enable_key_rotation     = true
 }
 
+data "aws_iam_policy_document" "scheduler_key_policy" {
+  statement {
+    sid     = "Enable IAM User Permissions"
+    effect  = "Allow"
+    actions = ["kms:*"]
+
+    principals {
+      identifiers = ["arn:aws:iam::${data.aws_caller_identity.current.account_id}:root"]
+      type        = "AWS"
+    }
+
+    resources = [aws_kms_key.kms_key.arn]
+  }
+
+  statement {
+    effect = "Allow"
+    actions = [
+      "kms:Encrypt",
+      "kms:Decrypt",
+      "kms:ReEncrypt*",
+      "kms:GenerateDataKey*",
+      "kms:DescribeKey",
+    ]
+    principals {
+      identifiers = ["*"]
+      type        = "AWS"
+    }
+    condition {
+      test     = "StringLike"
+      values   = [aws_iam_role.eventbridge_scheduler_role.arn]
+      variable = "aws:PrincipalArn"
+    }
+
+    resources = [aws_kms_key.kms_key.arn]
+  }
+}
+
+resource "aws_kms_key_policy" "key-policy" {
+  key_id = aws_kms_key.scheduler.id
+  policy = data.aws_iam_policy_document.scheduler_key_policy.json
+}
+
 resource "aws_kms_alias" "scheduler" {
   name          = "alias/eventbridge-scheduler"
   target_key_id = aws_kms_key.scheduler.key_id
