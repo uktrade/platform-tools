@@ -46,11 +46,6 @@ resource "aws_kms_key_policy" "key-policy" {
   policy = data.aws_iam_policy_document.scheduler_key_policy.json
 }
 
-resource "aws_kms_alias" "scheduler" {
-  name          = "alias/${var.name}-eventbridge-scheduler"
-  target_key_id = aws_kms_key.scheduler.key_id
-}
-
 ### Eventbridge
 resource "aws_scheduler_schedule" "this" {
 
