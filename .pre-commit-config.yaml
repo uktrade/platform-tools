@@ -46,14 +46,14 @@ repos:
     hooks:
       - id: flynt
         name: F-string formatter
-  # - repo: local
-  #   hooks:
-  #     - id: docs
-  #       name: Generate command docs
-  #       entry: poetry run ./utils/create_command_docs.py --module=platform_helper --cmd=platform_helper --output=./dbt_platform_helper/COMMANDS.md
-  #       language: system
-  #       pass_filenames: false
-  #       always_run: true
+  - repo: local
+    hooks:
+      - id: docs
+        name: Generate command docs
+        entry: poetry run ./utils/create_command_docs.py --module=platform_helper --cmd=platform_helper --output=./dbt_platform_helper/COMMANDS.md
+        language: system
+        pass_filenames: false
+        always_run: true
   - repo: local
     hooks:
       - id: trufflehog
