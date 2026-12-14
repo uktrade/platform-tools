@@ -776,7 +776,6 @@ resource "aws_iam_role_policy" "ec2_access" {
 
 data "aws_iam_policy_document" "ec2_access" {
 
-
   statement {
     effect = "Allow"
     actions = [
