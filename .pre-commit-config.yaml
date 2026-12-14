@@ -91,7 +91,6 @@ repos:
     hooks:
       - id: checkov
         name: Checkov Terraform
-        always_run: true
         files: \.tf$
         exclude: (^|/)(tests|fixtures)/
         args:
