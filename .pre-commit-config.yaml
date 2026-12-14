@@ -87,7 +87,27 @@ repos:
     rev: 7e4d52326380c54f2d9ad33fa8991933bc6d8c46  # frozen: 3.3.8
     hooks:
       - id: checkov
-        stages: ["manual"]
+        name: Checkov Terraform
+        files: \.tf$
+        exclude: (^|/)(tests|fixtures)/
+        args:
+          - --framework-terraform
+          - --skip-path=(^|/)(tests|fixtures)/
+        stages: ["pre-commit", "manual"]
+  - repo: https://github.com/bridgecrewio/checkov.git
+    rev: 7e4d52326380c54f2d9ad33fa8991933bc6d8c46  # frozen: 3.3.8
+    hooks:
+      - id: checkov
+        name: Checkov Dockerfile
+        exclude: (^|/)(tests|fixtures)/
+        args:
+          - --framework-dockerfile
+          - --soft-fail
+          - --skip-path=(^|/)(tests|fixtures)/
+        verbose: true
+        stages: ["pre-commit", "manual"]
+
+
         # args:
           # - --baseline
           # - .checkov.baseline
