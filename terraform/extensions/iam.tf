@@ -556,13 +556,16 @@ data "aws_iam_policy_document" "artifact_store_access" {
   }
 
   statement {
+    sid    = "AllowDeployKMSKeys"
     effect = "Allow"
     actions = [
+      "kms:DescribeKey",
       "kms:GenerateDataKey",
       "kms:Decrypt"
     ]
     resources = [
-      "arn:aws:kms:${data.aws_region.current.region}:${local.pipeline_account_id}:key/*"
+      "arn:aws:kms:${data.aws_region.current.region}:${local.pipeline_account_id}:key/*",
+      "arn:aws:kms:${data.aws_region.current.region}:${local.deploy_account_id}:key/*",
     ]
   }
 }
