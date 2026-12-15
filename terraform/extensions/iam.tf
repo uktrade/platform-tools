@@ -181,7 +181,8 @@ data "aws_iam_policy_document" "ecs_service_access_for_codebase" {
       "kms:ListResourceTags"
     ]
     resources = [
-      "arn:aws:kms:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:key/*"
+      "arn:aws:kms:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:key/*",
+      "arn:aws:kms:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:alias/*-eventbridge-scheduler",
     ]
   }
 
@@ -556,13 +557,16 @@ data "aws_iam_policy_document" "artifact_store_access" {
   }
 
   statement {
+    sid    = "AllowDeployKMSKeys"
     effect = "Allow"
     actions = [
+      "kms:DescribeKey",
       "kms:GenerateDataKey",
       "kms:Decrypt"
     ]
     resources = [
-      "arn:aws:kms:${data.aws_region.current.region}:${local.pipeline_account_id}:key/*"
+      "arn:aws:kms:${data.aws_region.current.region}:${local.pipeline_account_id}:key/*",
+      "arn:aws:kms:${data.aws_region.current.region}:${local.deploy_account_id}:key/*",
     ]
   }
 }
@@ -771,8 +775,6 @@ resource "aws_iam_role_policy" "ec2_access" {
 }
 
 data "aws_iam_policy_document" "ec2_access" {
-  # checkov:skip=CKV_AWS_111: Fix is tracked in DBTP-3234.
-  # checkov:skip=CKV_AWS_356: Fix is tracked in DBTP-3234.
 
   statement {
     effect = "Allow"
@@ -785,18 +787,30 @@ data "aws_iam_policy_document" "ec2_access" {
   }
 
   statement {
+    sid = "AllowResourcelessEC2DescribeActions"
     actions = [
       "ec2:DescribeVpcs",
       "ec2:DescribeSecurityGroups",
       "ec2:DescribeSecurityGroupRules",
       "ec2:DescribeSubnets",
-      "ec2:CreateSecurityGroup",
-      "ec2:AuthorizeSecurityGroupEgress",
-      "ec2:RevokeSecurityGroupEgress",
-      "ec2:CreateTags"
     ]
     resources = [
       "*"
+    ]
+  }
+
+  statement {
+    sid = "AllowDeploySecurityGroups"
+    actions = [
+      "ec2:CreateSecurityGroup",
+      "ec2:AuthorizeSecurityGroupEgress",
+      "ec2:RevokeSecurityGroupEgress",
+      "ec2:CreateTags",
+    ]
+    resources = [
+      "arn:aws:ec2:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:security-group/*",
+      "arn:aws:ec2:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:security-group-rule/*",
+      "arn:aws:ec2:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:vpc/*",
     ]
   }
 }

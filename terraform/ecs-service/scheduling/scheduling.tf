@@ -1,6 +1,53 @@
+resource "aws_kms_key" "scheduler" {
+  description             = "KMS key for EventBridge Scheduler"
+  deletion_window_in_days = 30
+  enable_key_rotation     = true
+}
+
+data "aws_iam_policy_document" "scheduler_key_policy" {
+  statement {
+    sid     = "Enable IAM User Permissions"
+    effect  = "Allow"
+    actions = ["kms:*"]
+
+    principals {
+      identifiers = ["arn:aws:iam::${data.aws_caller_identity.current.account_id}:root"]
+      type        = "AWS"
+    }
+
+    resources = [aws_kms_key.scheduler.arn]
+  }
+
+  statement {
+    effect = "Allow"
+    actions = [
+      "kms:Encrypt",
+      "kms:Decrypt",
+      "kms:ReEncrypt*",
+      "kms:GenerateDataKey*",
+      "kms:DescribeKey",
+    ]
+    principals {
+      identifiers = ["*"]
+      type        = "AWS"
+    }
+    condition {
+      test     = "StringLike"
+      values   = [aws_iam_role.eventbridge_scheduler_role.arn]
+      variable = "aws:PrincipalArn"
+    }
+
+    resources = [aws_kms_key.scheduler.arn]
+  }
+}
+
+resource "aws_kms_key_policy" "key-policy" {
+  key_id = aws_kms_key.scheduler.id
+  policy = data.aws_iam_policy_document.scheduler_key_policy.json
+}
+
 ### Eventbridge
 resource "aws_scheduler_schedule" "this" {
-  # checkov:skip=CKV_AWS_297: Fix is tracked in DBTP-3234.
 
   schedule_expression = var.schedule == "none" ? "rate(5 minutes)" : local.schedule_expression
 
@@ -18,6 +65,8 @@ resource "aws_scheduler_schedule" "this" {
   group_name = "default"
 
   state = var.schedule == "none" ? "DISABLED" : "ENABLED"
+
+  kms_key_arn = aws_kms_key.scheduler.arn
 
 }
 

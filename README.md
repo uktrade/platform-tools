@@ -36,16 +36,27 @@ If you are migrating a service to DBT PaaS, [GOV.UK PaaS to DBT PaaS Migration](
 
    Alternative installation methods [here](https://github.com/trufflesecurity/trufflehog)
 
-4. Install pre-commit hook:
+4. Install pre-commit hooks:
 
     ```shell
-    poetry run pre-commit install
+    pre-commit install --install-hooks --overwrite -t commit-msg -t pre-commit -t pre-push
     ```
 
 5. (Optional) Enable more detailed Debug logging
    ```shell
    export DEBUG=True
    ```
+
+### Code quality checks and running the pre-commit hooks
+
+As is standard across the organisation, various hooks run before commit and push to the remote branch.  These lint the code and flag security issues.
+
+In case of difficulties with the hooks (such as whitespace issues with the `Generate command docs` hook), check the following in your working environment:
+
+1. You are using a compatible python interpreter e.g.: `poetry env use python3.14`
+2. Update dependencies: `poetry install`
+3. Run pre-commit hooks: `pre-commit run --all-files`
+
 ### Platform Helper architecture
 
 `platform-helper` is split into the following layers:
