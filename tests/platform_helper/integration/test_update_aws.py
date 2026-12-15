@@ -20,11 +20,18 @@ class ALBRulesTestFixtures:
     def create_rule_response(
         arn_index,
         priority,
-        path_pattern=["/*"],
+        path_pattern=None,
         host_header="web.doesnt-matter",
-        http_headers=[],
+        http_headers=None,
         source_ip=False,
     ):
+
+        if path_pattern is None:
+            path_pattern = ["/*"]
+
+        if http_headers is None:
+            http_headers = []
+
         conditions = [
             {
                 "Field": "host-header",

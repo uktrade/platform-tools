@@ -88,6 +88,8 @@ data "aws_iam_policy_document" "iam_access_for_codebase" {
       "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/${var.args.application}-${var.environment}-*-custom-iam-policy",
       "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/${var.args.application}-${var.environment}-*-sm",
       "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/${var.args.application}-${var.environment}-*-eb",
+      "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/${var.args.application}-${var.environment}-*-sns-iam-policy",
+      "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/${var.args.application}-${var.environment}-*-sqs-iam-policy"
     ]
   }
 
@@ -468,6 +470,15 @@ data "aws_iam_policy_document" "state_bucket_access" {
       "${data.aws_s3_bucket.state_bucket.arn}/*"
     ]
   }
+
+  statement {
+    actions = [
+      "s3:DeleteObject"
+    ]
+    resources = [
+      "${data.aws_s3_bucket.state_bucket.arn}/*.tflock"
+    ]
+  }
 }
 
 resource "aws_iam_role_policy" "state_dynamo_db_access_for_environment_codebuild" {
@@ -675,6 +686,7 @@ resource "aws_iam_role_policy" "step_functions_access" {
 
 data "aws_iam_policy_document" "step_functions_access" {
   statement {
+    sid    = "CreateStateMachine"
     effect = "Allow"
     actions = [
       "states:CreateStateMachine",
@@ -689,6 +701,7 @@ data "aws_iam_policy_document" "step_functions_access" {
     ]
   }
   statement {
+    sid    = "ValidateStateMachine"
     effect = "Allow"
     actions = [
       "states:ValidateStateMachineDefinition"
@@ -698,12 +711,25 @@ data "aws_iam_policy_document" "step_functions_access" {
     ]
   }
   statement {
+    sid    = "ConfigureStateMachineIAM"
     effect = "Allow"
     actions = [
       "iam:PassRole"
     ]
     resources = [
       "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${var.args.application}-${var.environment}-*-sm"
+    ]
+  }
+  statement {
+    sid    = "ExecuteStateMachine"
+    effect = "Allow"
+    actions = [
+      "states:StartExecution",
+      "states:DescribeExecution"
+    ]
+    resources = [
+      "arn:aws:states:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:stateMachine:${var.args.application}-*-sfn",
+      "arn:aws:states:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:execution:${var.args.application}-*-sfn*"
     ]
   }
 }
@@ -745,6 +771,8 @@ resource "aws_iam_role_policy" "ec2_access" {
 }
 
 data "aws_iam_policy_document" "ec2_access" {
+  # checkov:skip=CKV_AWS_111: Fix is tracked in DBTP-3234.
+  # checkov:skip=CKV_AWS_356: Fix is tracked in DBTP-3234.
 
   statement {
     effect = "Allow"
@@ -771,4 +799,59 @@ data "aws_iam_policy_document" "ec2_access" {
       "*"
     ]
   }
+}
+
+resource "aws_iam_role_policy" "acm_access" {
+  name   = "acm-access"
+  role   = aws_iam_role.codebase_pipeline_deploy.name
+  policy = data.aws_iam_policy_document.acm_access.json
+}
+
+data "aws_iam_policy_document" "acm_access" {
+
+  statement {
+    effect = "Allow"
+    actions = [
+      "acm:ListCertificates",
+      "acm:DescribeCertificate",
+      "acm:GetCertificate",
+      "acm:ListTagsForCertificate"
+    ]
+    resources = [
+      "*"
+    ]
+
+    condition {
+      test     = "ForAllValues:StringEquals"
+      variable = "aws:ResourceTag/environment"
+      values   = [var.environment]
+    }
+
+    condition {
+      test     = "ForAllValues:StringEquals"
+      variable = "aws:ResourceTag/application"
+      values   = [var.args.application]
+    }
+  }
+
+  statement {
+    effect = "Allow"
+    actions = [
+      "elasticloadbalancing:CreateListener"
+    ]
+    resources = ["*"]
+
+    condition {
+      test     = "ForAllValues:StringEquals"
+      variable = "aws:ResourceTag/environment"
+      values   = [var.environment]
+    }
+
+    condition {
+      test     = "ForAllValues:StringEquals"
+      variable = "aws:ResourceTag/application"
+      values   = [var.args.application]
+    }
+  }
+
 }

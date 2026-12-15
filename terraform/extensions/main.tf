@@ -132,6 +132,30 @@ module "datadog" {
   config      = each.value
 }
 
+module "sns" {
+  source = "../sns"
+
+  for_each = local.sns
+
+  name        = each.key
+  application = var.args.application
+  environment = var.environment
+  config      = each.value
+}
+
+module "sqs" {
+  source = "../sqs"
+
+  for_each = local.sqs
+
+  name        = each.key
+  application = var.args.application
+  environment = var.environment
+  config      = each.value
+
+  depends_on = [module.sns]
+}
+
 resource "aws_ssm_parameter" "addons" {
   # checkov:skip=CKV_AWS_337: Used by copilot needs further analysis to ensure doesn't create similar issue to DBTP-1128 - raised as DBTP-1217
   # checkov:skip=CKV2_AWS_34: Used by copilot needs further analysis to ensure doesn't create similar issue to DBTP-1128 - raised as DBTP-1217
@@ -169,23 +193,4 @@ data "aws_ssm_parameter" "log_destination_arn" {
   name = "/copilot/tools/central_log_groups"
 }
 
-resource "null_resource" "check_extension_uses_managed_ingress" {
-  for_each = merge(
-    {
-      for ext_name, ext_cfg in local.alb :
-      ext_name => lookup(ext_cfg, "managed_ingress", false)
-      if can(ext_cfg.cdn_domains_list)
-    },
-    {
-      for ext_name, ext_cfg in local.s3 :
-      ext_name => lookup(ext_cfg, "managed_ingress", false)
-      if lookup(ext_cfg, "serve_static_content", false)
-    },
-  )
-  lifecycle {
-    precondition {
-      condition     = each.value
-      error_message = "Expected managed_ingress to be set to true for extension '${each.key}', environment '${var.environment}'"
-    }
-  }
-}
+

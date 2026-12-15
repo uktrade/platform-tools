@@ -118,11 +118,7 @@ variables {
   dns_account_id = "123456789012"
   cloudfront_id  = ["123456789"]
   config = {
-    domain_prefix = "dom-prefix",
-    cdn_domains_list = {
-      "web.dev.my-application.uktrade.digital" : ["internal.web", "my-application.uktrade.digital"]
-      "api.dev.my-application.uktrade.digital" : ["internal.api", "my-application.uktrade.digital"]
-    }
+    domain_prefix                           = "dom-prefix",
     slack_alert_channel_alb_secret_rotation = "/slack/test/ssm/parameter/name"
   }
   service_deployment_mode = "doesnt matter for all other tests, except for 'dummy_listener_rule_manager'"
@@ -149,10 +145,10 @@ run "aws_lb_unit_test" {
 
   assert {
     condition = (
-      (var.environment == "prod" && aws_lb.this.access_logs[0].bucket == "dbt-access-logs-production") ||
-      (var.environment != "prod" && aws_lb.this.access_logs[0].bucket == "dbt-access-logs-non-production")
+      (var.environment == "prod" && aws_lb.this.access_logs[0].bucket == "alb-access-logs-prod-812359060647-eu-west-2-an") ||
+      (var.environment != "prod" && aws_lb.this.access_logs[0].bucket == "alb-access-logs-non-prod-812359060647-eu-west-2-an")
     )
-    error_message = "ALB access_logs bucket must be dbt-access-logs-production or dbt-access-logs-non-production"
+    error_message = "ALB access_logs bucket must be alb-access-logs-prod-812359060647-eu-west-2-an or alb-access-logs-non-prod-812359060647-eu-west-2-an"
   }
 
   assert {
@@ -199,8 +195,8 @@ run "aws_lb_listener_https_unit_test" {
   }
 
   assert {
-    condition     = aws_lb_listener.alb-listener["https"].ssl_policy == "ELBSecurityPolicy-2016-08"
-    error_message = "Should be:ELBSecurityPolicy-2016-08"
+    condition     = aws_lb_listener.alb-listener["https"].ssl_policy == "ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09"
+    error_message = "Should be: ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09"
   }
 
   assert {
@@ -281,18 +277,8 @@ run "aws_acm_certificate_unit_test" {
   }
 
   assert {
-    condition     = length(aws_acm_certificate.certificate.subject_alternative_names) == 2
-    error_message = "Should be: 2"
-  }
-
-  assert {
-    condition     = [for el in aws_acm_certificate.certificate.subject_alternative_names : true if el == "web.dev.my-application.uktrade.digital"][0] == true
-    error_message = "Should be: web.dev.my-application.uktrade.digital"
-  }
-
-  assert {
-    condition     = [for el in aws_acm_certificate.certificate.subject_alternative_names : true if el == "api.dev.my-application.uktrade.digital"][0] == true
-    error_message = "Should be: api.dev.my-application.uktrade.digital"
+    condition     = length(aws_acm_certificate.certificate.subject_alternative_names) == 0
+    error_message = "Should be: 0"
   }
 
   assert {
@@ -315,11 +301,6 @@ run "aws_route53_record_unit_test" {
   }
 
   assert {
-    condition     = aws_route53_record.validation-record-san[1].ttl == 300
-    error_message = "Should be: 300"
-  }
-
-  assert {
     condition     = aws_route53_record.alb-record.name == "dom-prefix.env.app.uktrade.digital"
     error_message = "Should be: dom-prefix.env.app.uktrade.digital"
   }
@@ -333,24 +314,6 @@ run "aws_route53_record_unit_test" {
     condition     = aws_route53_record.alb-record.type == "CNAME"
     error_message = "Should be: CNAME"
   }
-}
-
-run "domain_length_validation_tests" {
-  command = plan
-
-  variables {
-    application = "app"
-    environment = "env"
-    config = {
-      domain_prefix                           = "dom-prefix",
-      cdn_domains_list                        = { "a-very-long-domain-name-used-to-test-length-validation.my-application.uktrade.digital" : ["internal", "my-application.uktrade.digital"] }
-      slack_alert_channel_alb_secret_rotation = "/slack/test/ssm/parameter/name"
-    }
-  }
-
-  expect_failures = [
-    var.config.cdn_domains_list
-  ]
 }
 
 run "domain_length_validation_tests_succeed_with_empty_cdn_domains_list_in_config" {
@@ -369,11 +332,6 @@ run "domain_length_validation_tests_succeed_with_empty_cdn_domains_list_in_confi
     config = {
       slack_alert_channel_alb_secret_rotation = "/slack/test/ssm/parameter/name"
     }
-  }
-
-  assert {
-    condition     = var.config.cdn_domains_list == null
-    error_message = "Should be: null"
   }
 
   assert {
@@ -900,12 +858,6 @@ run "waf_and_rotate_lambda_no_cdn_domains" {
     }
   }
 
-  variables {
-    config = {
-      cdn_domains_list = null
-    }
-  }
-
   assert {
     condition     = length(aws_secretsmanager_secret.origin-verify-secret) == 0
     error_message = "Resource should not be created"
@@ -913,104 +865,41 @@ run "waf_and_rotate_lambda_no_cdn_domains" {
 
   assert {
     condition     = length(aws_kms_key.origin_verify_secret_key) == 0
-    error_message = "No secret should be created"
-  }
-
-  assert {
-    condition     = length(aws_kms_alias.origin_verify_secret_key_alias) == 0
-    error_message = "No secret should be created"
-  }
-
-  assert {
-    condition     = length(aws_secretsmanager_secret_rotation.origin-verify-rotate-schedule) == 0
-    error_message = "No secret should be created"
-  }
-  assert {
-    condition     = length(aws_wafv2_web_acl.waf-acl) == 0
-    error_message = "No secret should be created"
-  }
-
-  assert {
-    condition     = length(aws_lambda_function.origin-secret-rotate-function) == 0
-    error_message = "No secret should be created"
-  }
-
-  assert {
-    condition     = length(aws_iam_role.origin-secret-rotate-execution-role) == 0
-    error_message = "No secret should be created"
-  }
-
-  assert {
-    condition     = length(aws_lambda_permission.rotate-function-invoke-permission) == 0
-    error_message = "No secret should be created"
-  }
-
-  assert {
-    condition     = length(aws_iam_role_policy.origin_secret_rotate_policy) == 0
-    error_message = "No secret should be created"
-  }
-}
-
-run "waf_and_rotate_lambda_cdn_domains_disabled" {
-  command = plan
-
-  override_data {
-    target = data.aws_ssm_parameters_by_path.cdn_domain_list
-    values = {
-      values = ["{\"web.dev.my-application.uktrade.digital\":{\"zone_name\":\"my-application.uktrade.digital\"}}"]
-    }
-  }
-
-  variables {
-    config = {
-      cdn_domains_list = {
-        "web.dev.my-application.uktrade.digital" : ["internal.web", "my-application.uktrade.digital", "disable_cdn"]
-      }
-    }
-  }
-
-  assert {
-    condition     = length(aws_secretsmanager_secret.origin-verify-secret) == 0
     error_message = "Resource should not be created"
   }
 
   assert {
-    condition     = length(aws_kms_key.origin_verify_secret_key) == 0
-    error_message = "No secret should be created"
-  }
-
-  assert {
     condition     = length(aws_kms_alias.origin_verify_secret_key_alias) == 0
-    error_message = "No secret should be created"
+    error_message = "Resource should not be created"
   }
 
   assert {
     condition     = length(aws_secretsmanager_secret_rotation.origin-verify-rotate-schedule) == 0
-    error_message = "No secret should be created"
+    error_message = "Resource should not be created"
   }
   assert {
     condition     = length(aws_wafv2_web_acl.waf-acl) == 0
-    error_message = "No secret should be created"
+    error_message = "Resource should not be created"
   }
 
   assert {
     condition     = length(aws_lambda_function.origin-secret-rotate-function) == 0
-    error_message = "No secret should be created"
+    error_message = "Resource should not be created"
   }
 
   assert {
     condition     = length(aws_iam_role.origin-secret-rotate-execution-role) == 0
-    error_message = "No secret should be created"
+    error_message = "Resource should not be created"
   }
 
   assert {
     condition     = length(aws_lambda_permission.rotate-function-invoke-permission) == 0
-    error_message = "No secret should be created"
+    error_message = "Resource should not be created"
   }
 
   assert {
     condition     = length(aws_iam_role_policy.origin_secret_rotate_policy) == 0
-    error_message = "No secret should be created"
+    error_message = "Resource should not be created"
   }
 }
 
@@ -1114,7 +1003,7 @@ run "dummy_listener_rule_manager" {
   # Requires executing run block with 'apply' to evaluate "aws_lb_listener.alb-listener["https"].arn"
   # assert {
   #   condition     = data.aws_iam_policy_document.listener-rule-organiser-role-policy.statement[2].resources == toset([
-  #     "arn:${data.aws_partition.current.partition}:elasticloadbalancing:${data.aws_region.current.id}:${data.aws_caller_identity.current.account_id}:listener-rule/app/${local.alb_details.alb_name}/${local.alb_details.alb_id}/${local.alb_details.listener_id}/*"
+  #     "arn:${data.aws_partition.current.partition}:elasticloadbalancing:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:listener-rule/app/${local.alb_details.alb_name}/${local.alb_details.alb_id}/${local.alb_details.listener_id}/*"
   #   ])
   #   error_message = "Second statement resource should be all listener rules for the https listener"
   # }
@@ -1161,50 +1050,16 @@ run "dummy_listener_rule_manager" {
   }
 }
 
-run "cdn_domain_list_precondition_passes_when_domains_match" {
+run "existing_cdn_lists_match" {
   command = plan
 
-  variables {
-    config = {
-      cdn_domains_list = {
-        "web.dev.my-application.uktrade.digital" : ["internal.web", "my-application.uktrade.digital", "disable_cdn"],
-        "api.dev.my-application.uktrade.digital" : ["internal.api", "my-application.uktrade.digital", "disable_cdn"]
-      }
-    }
-  }
-}
-
-run "cdn_domain_list_precondition_fails_when_domains_do_not_match" {
-  command = plan
-
-  variables {
-    config = {
-      cdn_domains_list = {
-        "web.dev.my-application.uktrade.digital" : ["internal.web", "my-application.uktrade.digital", "disable_cdn"],
-        "frontend.dev.my-application.uktrade.digital" : ["internal.frontend", "my-application.uktrade.digital", "disable_cdn"]
-      }
-    }
+  assert {
+    condition     = aws_lambda_function.origin-secret-rotate-function[""].environment[0].variables.DISTROIDLIST == "api.dev.my-application.uktrade.digital,web.dev.my-application.uktrade.digital"
+    error_message = "Lambda Distrolist does not match CDN list"
   }
 
-  expect_failures = [
-    null_resource.validate_cdn_domains
-  ]
-}
-
-run "cdn_domain_list_precondition_passes_if_both_lists_are_empty" {
-  command = plan
-
-  override_data {
-    target = data.aws_ssm_parameters_by_path.cdn_domain_list
-    values = {
-      names  = ["/platform/my-application/dev/cdn_domains_list/value"]
-      values = []
-      types  = ["String"]
-      arns   = ["arn:aws:ssm:us-east-1:123456789012:parameter/platform/my-application/dev/cdn_domains_list/value"]
-    }
-  }
-
-  variables {
-    config = {}
+  assert {
+    condition     = length(aws_acm_certificate.certificate.subject_alternative_names) == 0
+    error_message = "CDN domains should not be included in certificate SANs"
   }
 }

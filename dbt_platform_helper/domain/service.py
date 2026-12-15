@@ -499,7 +499,7 @@ class ServiceManager:
 
                 if "entrypoint" in service_manifest:
                     if isinstance(service_manifest["entrypoint"], str):
-                        service_manifest["entrypoint"] = [service_manifest["entrypoint"]]
+                        service_manifest["entrypoint"] = service_manifest["entrypoint"].split()
 
                 if "alias" in service_manifest.get("http", {}):
                     if isinstance(service_manifest["http"]["alias"], str):
@@ -559,16 +559,38 @@ class ServiceManager:
                     f"{service_path}/service-config.yml", dict(service_manifest), message
                 )
 
+    def _merge_task_definition_environment_for_service(
+        self, service: str, task_definition: dict[str, Any], additional_env: list[dict[str, str]]
+    ):
+        env = next(
+            definition
+            for definition in task_definition.get("containerDefinitions", [])
+            if definition.get("name", "") == service
+        ).setdefault("environment", [])
+
+        for additional_env_item in additional_env:
+            override_env_item = [
+                item for item in env if item["name"] == additional_env_item["name"]
+            ]
+            if override_env_item:
+                override_env_item[-1]["value"] = additional_env_item["value"]
+            else:
+                env.append(additional_env_item)
+
     def deploy(
         self,
         service: str,
         environment: str,
         application: str,
         image_tag: str = None,
+        image_digest: str = None,
+        set_env: list[dict[str, str]] | None = None,
     ):
         """Register a new ECS task definition revision, update the ECS service
         with it, monitor service, task and container logs, and wait until
         deployment is complete."""
+
+        self._validate_image_inputs(image_digest=image_digest, image_tag=image_tag)
 
         start_time = datetime.now(timezone.utc)
         cluster_name = f"{application}-{environment}-cluster"
@@ -581,8 +603,13 @@ class ServiceManager:
 
         task_definition = json.loads(s3_response)
 
+        if set_env:
+            self._merge_task_definition_environment_for_service(service, task_definition, set_env)
+
+        image_reference = image_digest or image_tag
+        reference_type = "digest" if image_digest else "tag"
         self.io.info(
-            f"Deploying image tag '{image_tag}' to service '{ecs_service_name}' in environment '{environment}'.\n"
+            f"Deploying image {reference_type} '{image_reference}' to service '{ecs_service_name}' in environment '{environment}'.\n"
         )
 
         task_def_arn = self.ecs_provider.register_task_definition(
@@ -590,6 +617,7 @@ class ServiceManager:
             environment=environment,
             service=service,
             image_tag=image_tag,
+            image_digest=image_digest,
             task_definition=task_definition,
         )
 
@@ -600,7 +628,23 @@ class ServiceManager:
         autoscaling_response = self.autoscaling_provider.describe_autoscaling_target(
             cluster_name=cluster_name, ecs_service_name=ecs_service_name
         )
-        desired_count = autoscaling_response.get("MinCapacity", 1)
+        min_capacity = autoscaling_response.get("MinCapacity", 1)
+        max_capacity = autoscaling_response.get("MaxCapacity", min_capacity)
+
+        if min_capacity == 0 and max_capacity == 0:
+            desired_count = 0
+        else:
+            current_service = self.ecs_provider.describe_service(
+                service=service, environment=environment, application=application
+            )
+
+            if not current_service:
+                self.io.warn(
+                    f"Could not determine the current running count for service: '{ecs_service_name}' - falling back to the configured minimum {min_capacity} tasks."
+                )
+            current_desired_count = (current_service or {}).get("desiredCount", 0)
+            # Preserve whatever autoscaling has already scaled the service to, rather than resetting to the configured minimum on every deploy. Only raise up to the minimum if the service is currently running below it (e.g. after a crash, or on first deploy)
+            desired_count = max(current_desired_count, min_capacity)
 
         update_response = self.ecs_provider.update_service(
             service=service,
@@ -830,6 +874,12 @@ class ServiceManager:
             )
 
         return service_details.get("enableExecuteCommand") == True
+
+    def _validate_image_inputs(self, image_digest: str = "", image_tag: str = ""):
+        if bool(image_digest) == bool(image_tag):
+            raise ServiceManagerException(
+                "You must provide either an image digest or an image tag, but not both."
+            )
 
     def service_exec(self, app, env, service, command=None, container=None, task_id=None):
 

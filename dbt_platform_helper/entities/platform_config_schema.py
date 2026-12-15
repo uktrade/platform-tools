@@ -46,6 +46,8 @@ class PlatformConfigSchema:
                         PlatformConfigSchema.__redis_schema(),
                         PlatformConfigSchema.__s3_bucket_schema(),
                         PlatformConfigSchema.__s3_bucket_policy_schema(),
+                        PlatformConfigSchema.__sns_schema(),
+                        PlatformConfigSchema.__sqs_schema(),
                     )
                 },
             }
@@ -65,6 +67,8 @@ class PlatformConfigSchema:
             "datadog": Schema(PlatformConfigSchema.__datadog_schema()),
             "s3": Schema(PlatformConfigSchema.__s3_bucket_schema()),
             "s3-policy": Schema(PlatformConfigSchema.__s3_bucket_policy_schema()),
+            "sns": Schema(PlatformConfigSchema.__sns_schema()),
+            "sqs": Schema(PlatformConfigSchema.__sqs_schema()),
             "subscription-filter": PlatformConfigSchema.__no_configuration_required_schema(
                 "subscription-filter"
             ),
@@ -146,10 +150,10 @@ class PlatformConfigSchema:
                 "repository": str,
                 Optional("slack_channel"): str,
                 Optional("requires_image_build"): bool,
-                Optional("use_github_actions"): bool,
+                Optional("pipeline_mode"): str,
                 Optional("additional_ecr_repository"): str,
                 Optional("deploy_repository_branch"): str,
-                "services": [{str: [str]}],
+                Optional("services"): [{str: [str]}],
                 Optional("pipelines"): [
                     Or(
                         {
@@ -464,6 +468,60 @@ class PlatformConfigSchema:
         }
 
     @staticmethod
+    def __sns_schema() -> dict:
+        return {
+            "type": "sns",
+            Optional("services"): Or("__all__", [str]),
+            Optional("environments"): {
+                Optional(PlatformConfigSchema.__valid_environment_name()): Or(
+                    {
+                        Optional("allowed_account_ids"): [str],
+                    },
+                    None,
+                )
+            },
+        }
+
+    @staticmethod
+    def __sqs_schema() -> dict:
+        __valid_dead_letter_queue = {
+            Optional("enabled"): bool,
+            Optional("max_receive_count"): int,
+            Optional("message_retention_seconds"): int,
+        }
+
+        __valid_subscribe_to = {
+            "topic_name": str,
+            Optional("account_id"): str,
+            Optional("application"): str,
+            Optional("environment"): str,
+        }
+
+        __valid_filter_policy_scope = Or("MessageBody", "MessageAttributes")
+
+        return {
+            "type": "sqs",
+            Optional("services"): Or("__all__", [str]),
+            Optional("environments"): {
+                Optional(PlatformConfigSchema.__valid_environment_name()): Or(
+                    {
+                        Optional("subscribe_to"): [__valid_subscribe_to],
+                        Optional("visibility_timeout_seconds"): int,
+                        Optional("delay_seconds"): int,
+                        Optional("max_message_size"): int,
+                        Optional("message_retention_seconds"): int,
+                        Optional("receive_wait_time_seconds"): int,
+                        Optional("dead_letter_queue"): __valid_dead_letter_queue,
+                        Optional("raw_message_delivery"): bool,
+                        Optional("filter_policy_scope"): __valid_filter_policy_scope,
+                        Optional("filter_policy"): dict,
+                    },
+                    None,
+                )
+            },
+        }
+
+    @staticmethod
     def __s3_bucket_schema() -> dict:
         def _valid_s3_bucket_arn(key):
             return Regex(
@@ -498,6 +556,11 @@ class PlatformConfigSchema:
             "enabled": bool,
         }
 
+        _valid_s3_bucket_guardduty = {
+            "enabled": bool,
+            Optional("enforce_strict_bucket_policy"): bool,
+        }
+
         _valid_s3_bucket_external_role_access = {
             "role_arn": PlatformConfigSchema.__valid_iam_role_arn("role_arn"),
             "read": bool,
@@ -530,6 +593,7 @@ class PlatformConfigSchema:
                         Optional("retention_policy"): _valid_s3_bucket_retention_policy,
                         Optional("versioning"): bool,
                         Optional("lifecycle_rules"): [_valid_s3_bucket_lifecycle_rule],
+                        Optional("guardduty"): _valid_s3_bucket_guardduty,
                         Optional("data_migration"): _valid_s3_data_migration,
                         Optional("external_role_access"): {
                             PlatformConfigSchema.__valid_schema_key(): _valid_s3_bucket_external_role_access

@@ -15,28 +15,6 @@ data "aws_ssm_parameters_by_path" "cdn_domain_list" {
   recursive = false
 }
 
-resource "null_resource" "validate_cdn_domains" {
-
-  triggers = {
-    platform-public-ingress = jsonencode(local.ingress_cdn_domains_list)
-    platform-config         = jsonencode(local.config_cdn_domains_list)
-  }
-
-  lifecycle {
-    precondition {
-      condition     = local.config_cdn_domains_list == local.ingress_cdn_domains_list
-      error_message = <<-EOT
-      cdn_domains_list for the ${var.environment} environment in platform-config.yml doesn't match the domains defined in https://github.com/uktrade/platform-public-ingress.
-
-      platform-config         = ${jsonencode(local.config_cdn_domains_list)}
-      platform-public-ingress = ${jsonencode(local.ingress_cdn_domains_list)}
-      
-      If the platform-public-ingress list is wrong, please raise a platform request (#platform-requests on Slack) to get it changed and deployed.
-      EOT
-    }
-  }
-}
-
 data "aws_vpc" "vpc" {
   filter {
     name   = "tag:Name"
@@ -74,7 +52,7 @@ resource "aws_lb" "this" {
     aws_security_group.alb-security-group["https"].id
   ]
   access_logs {
-    bucket  = var.environment == "prod" ? "dbt-access-logs-production" : "dbt-access-logs-non-production"
+    bucket  = var.environment == "prod" ? "alb-access-logs-prod-812359060647-eu-west-2-an" : "alb-access-logs-non-prod-812359060647-eu-west-2-an"
     prefix  = "${var.application}/${var.environment}"
     enabled = true
   }
@@ -139,7 +117,7 @@ resource "aws_lb_target_group" "http-target-group" {
   tags        = local.tags
 }
 
-# Certificate will be referenced by its primary standard domain but we include all the CDN domains in the SAN field.
+# Certificate for the ALB primary domain and any additional domains that point directly to the ALB. CDN domains are no longer required in the SANs.
 resource "aws_acm_certificate" "certificate" {
   domain_name               = local.domain_name
   subject_alternative_names = coalesce(try((keys(local.san_list)), null), [])
@@ -338,7 +316,7 @@ data "aws_iam_policy_document" "listener-rule-organiser-role-policy" {
       "elasticloadbalancing:AddTags",
     ]
     resources = [
-      "arn:${data.aws_partition.current.partition}:elasticloadbalancing:${data.aws_region.current.id}:${data.aws_caller_identity.current.account_id}:listener-rule/app/${local.alb_details.alb_name}/${local.alb_details.alb_id}/${local.alb_details.listener_id}/*"
+      "arn:${data.aws_partition.current.partition}:elasticloadbalancing:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:listener-rule/app/${local.alb_details.alb_name}/${local.alb_details.alb_id}/${local.alb_details.listener_id}/*"
     ]
   }
 }

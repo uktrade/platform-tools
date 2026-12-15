@@ -72,7 +72,7 @@ def test_generate_codebase_pipeline_config_creates_file(
     assert s3_backend["region"] == "eu-west-2"
     assert s3_backend["encrypt"] is True
     assert s3_backend["kms_key_id"] == "alias/terraform-platform-state-s3-key-non-prod-acc"
-    assert s3_backend["dynamodb_table"] == "terraform-platform-lockdb-non-prod-acc"
+    assert s3_backend["use_lockfile"] is True
 
     aws_req_provider = terraform["required_providers"]["aws"]
     assert aws_req_provider["source"] == "hashicorp/aws"
@@ -97,7 +97,7 @@ def test_generate_codebase_pipeline_config_creates_file(
         == '${lookup(each.value, "additional_ecr_repository", null)}'
     )
     assert codebase_pipelines_module["pipelines"] == '${lookup(each.value, "pipelines", [])}'
-    assert codebase_pipelines_module["services"] == "${each.value.services}"
+    assert codebase_pipelines_module["services"] == '${lookup(each.value, "services", null)}'
     assert (
         codebase_pipelines_module["requires_image_build"]
         == '${lookup(each.value, "requires_image_build", true)}'
@@ -254,7 +254,7 @@ def test_generate_environment_config_creates_file(
     assert (
         s3_backend["kms_key_id"] == f"alias/terraform-platform-state-s3-key-{expected_aws_account}"
     )
-    assert s3_backend["dynamodb_table"] == f"terraform-platform-lockdb-{expected_aws_account}"
+    assert s3_backend["use_lockfile"] is True
 
     aws_req_provider = terraform["required_providers"]["aws"]
     assert aws_req_provider["source"] == "hashicorp/aws"

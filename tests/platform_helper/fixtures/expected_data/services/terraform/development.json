@@ -22,7 +22,7 @@
     }
   },
   "terraform": {
-    "required_version": "~> 1.11",
+    "required_version": "~> 1.14",
     "backend": {
       "s3": {
         "bucket": "terraform-platform-state-non-prod-acc",
@@ -30,13 +30,13 @@
         "region": "eu-west-2",
         "encrypt": true,
         "kms_key_id": "alias/terraform-platform-state-s3-key-non-prod-acc",
-        "dynamodb_table": "terraform-platform-lockdb-non-prod-acc"
+        "use_lockfile": true
       }
     },
     "required_providers": {
       "aws": {
         "source": "hashicorp/aws",
-        "version": "~> 6"
+        "version": "~> 6, != 6.57.0"
       }
     }
   },

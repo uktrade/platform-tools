@@ -51,15 +51,31 @@ def test_create_postgres_admin_task(mock_get_connection_string, mock_subprocess,
         "master-secret-arn",
     )
 
-    mock_subprocess.call.assert_called_once_with(
-        f"copilot task run --app {mock_application.name} --env {env} "
-        "--task-group-name test-task "
-        "--image public.ecr.aws/uktrade/tunnel:postgres "
-        "--env-vars CONNECTION_SECRET='\"connection string\"' "
-        "--cpu 2048 --memory 4096 "
-        "--platform-os linux "
-        "--platform-arch arm64",
-        shell=True,
+    mock_subprocess.run.assert_called_once_with(
+        [
+            "copilot",
+            "task",
+            "run",
+            "--app",
+            mock_application.name,
+            "--env",
+            env,
+            "--task-group-name",
+            "test-task",
+            "--image",
+            "public.ecr.aws/uktrade/tunnel:postgres",
+            "--env-vars",
+            'CONNECTION_SECRET="connection string"',
+            "--cpu",
+            "2048",
+            "--memory",
+            "4096",
+            "--platform-os",
+            "linux",
+            "--platform-arch",
+            "arm64",
+        ],
+        check=True,
     )
 
 
@@ -92,7 +108,7 @@ def test_create_redis_or_opensearch_addon_client_task(
 ):
     """Test that, given app, env and permissions, create_addon_client_task calls
     get_connection_secret_arn with the default secret name and subsequently
-    subprocess.call with the correct secret ARN and execution role."""
+    subprocess.run with the correct secret ARN and execution role."""
 
     mock_application = Mock()
     mock_application.name = "test-application"
@@ -114,17 +130,34 @@ def test_create_redis_or_opensearch_addon_client_task(
         access,
     )
 
-    mock_subprocess.call.assert_called()
-    mock_subprocess.call.assert_called_once_with(
-        f"copilot task run --app test-application --env {env} "
-        f"--task-group-name {task_name} "
-        f"--execution-role {addon_name}-{mock_application.name}-{env}-conduitEcsTask "
-        f"--image public.ecr.aws/uktrade/tunnel:{addon_type} "
-        "--secrets CONNECTION_SECRET=test-arn "
-        "--cpu 2048 --memory 4096 "
-        "--platform-os linux "
-        "--platform-arch arm64",
-        shell=True,
+    mock_subprocess.run.assert_called()
+    mock_subprocess.run.assert_called_once_with(
+        [
+            "copilot",
+            "task",
+            "run",
+            "--app",
+            "test-application",
+            "--env",
+            env,
+            "--task-group-name",
+            task_name,
+            "--execution-role",
+            f"{addon_name}-{mock_application.name}-{env}-conduitEcsTask",
+            "--image",
+            f"public.ecr.aws/uktrade/tunnel:{addon_type}",
+            "--secrets",
+            "CONNECTION_SECRET=test-arn",
+            "--cpu",
+            "2048",
+            "--memory",
+            "4096",
+            "--platform-os",
+            "linux",
+            "--platform-arch",
+            "arm64",
+        ],
+        check=True,
     )
 
 
@@ -170,17 +203,34 @@ def test_create_postgres_addon_client_task(
 
     secret_name = expected_connection_secret_name(mock_application, addon_type, addon_name, access)
     get_connection_secret_arn.assert_called_once_with(secret_name)
-    mock_subprocess.call.assert_called()
-    mock_subprocess.call.assert_called_once_with(
-        f"copilot task run --app test-application --env {env} "
-        f"--task-group-name {task_name} "
-        f"--execution-role {addon_name}-{mock_application.name}-{env}-conduitEcsTask "
-        f"--image public.ecr.aws/uktrade/tunnel:{addon_type} "
-        "--secrets CONNECTION_SECRET=test-arn "
-        "--cpu 2048 --memory 4096 "
-        "--platform-os linux "
-        "--platform-arch arm64",
-        shell=True,
+    mock_subprocess.run.assert_called()
+    mock_subprocess.run.assert_called_once_with(
+        [
+            "copilot",
+            "task",
+            "run",
+            "--app",
+            "test-application",
+            "--env",
+            env,
+            "--task-group-name",
+            task_name,
+            "--execution-role",
+            f"{addon_name}-{mock_application.name}-{env}-conduitEcsTask",
+            "--image",
+            f"public.ecr.aws/uktrade/tunnel:{addon_type}",
+            "--secrets",
+            "CONNECTION_SECRET=test-arn",
+            "--cpu",
+            "2048",
+            "--memory",
+            "4096",
+            "--platform-os",
+            "linux",
+            "--platform-arch",
+            "arm64",
+        ],
+        check=True,
     )
 
 
@@ -232,7 +282,7 @@ def test_create_addon_client_task_does_not_add_execution_role_if_role_not_found(
 ):
     """Test that, given app, env and permissions, create_addon_client_task calls
     get_connection_secret_arn with the default secret name and subsequently
-    subprocess.call with the correct secret ARN but no execution role."""
+    subprocess.run with the correct secret ARN but no execution role."""
 
     addon_name = "postgres"
     addon_type = "custom-name-postgres"
@@ -261,15 +311,31 @@ def test_create_addon_client_task_does_not_add_execution_role_if_role_not_found(
     secret_name = expected_connection_secret_name(mock_application, addon_type, addon_name, access)
     get_connection_secret_arn.assert_called_once_with(secret_name)
 
-    mock_subprocess.call.assert_called_once_with(
-        f"copilot task run --app test-application --env {env} "
-        f"--task-group-name {task_name} "
-        f"--image public.ecr.aws/uktrade/tunnel:{addon_type} "
-        "--secrets CONNECTION_SECRET=test-arn "
-        "--cpu 2048 --memory 4096 "
-        "--platform-os linux "
-        "--platform-arch arm64",
-        shell=True,
+    mock_subprocess.run.assert_called_once_with(
+        [
+            "copilot",
+            "task",
+            "run",
+            "--app",
+            "test-application",
+            "--env",
+            env,
+            "--task-group-name",
+            task_name,
+            "--image",
+            f"public.ecr.aws/uktrade/tunnel:{addon_type}",
+            "--secrets",
+            "CONNECTION_SECRET=test-arn",
+            "--cpu",
+            "2048",
+            "--memory",
+            "4096",
+            "--platform-os",
+            "linux",
+            "--platform-arch",
+            "arm64",
+        ],
+        check=True,
     )
 
 
@@ -324,7 +390,7 @@ def test_create_addon_client_task_abort_with_message_on_other_exceptions(
 def test_create_addon_client_task_when_no_secret_found(get_connection_secret_arn, mock_subprocess):
     """Test that, given app, environment and secret name strings,
     create_addon_client_task raises a NoConnectionSecretError and does not call
-    subprocess.call."""
+    subprocess.run."""
 
     mock_application = Mock()
     mock_application.name = "test-application"
@@ -349,7 +415,7 @@ def test_create_addon_client_task_when_no_secret_found(get_connection_secret_arn
             "read",
         )
 
-        mock_subprocess.call.assert_not_called()
+        mock_subprocess.run.assert_not_called()
 
 
 @pytest.mark.parametrize(
@@ -363,7 +429,7 @@ def test_connect_to_addon_client_task(mock_subprocess, addon_type, mock_applicat
     connect_to_addon_client_task calls addon_client_is_running with cluster ARN
     and addon type.
 
-    It then subsequently calls subprocess.call with the correct app, env and
+    It then subsequently calls subprocess.run with the correct app, env and
     addon type.
     """
 
@@ -382,11 +448,21 @@ def test_connect_to_addon_client_task(mock_subprocess, addon_type, mock_applicat
     )
 
     addon_client_is_running.assert_called_once_with(ecs_client, "test-arn", task_name)
-    mock_subprocess.call.assert_called_once_with(
-        f"copilot task exec --app test-application --env {env} "
-        f"--name {task_name} "
-        f"--command bash",
-        shell=True,
+    mock_subprocess.run.assert_called_once_with(
+        [
+            "copilot",
+            "task",
+            "exec",
+            "--app",
+            "test-application",
+            "--env",
+            env,
+            "--name",
+            task_name,
+            "--command",
+            "bash",
+        ],
+        check=True,
     )
 
 
@@ -402,7 +478,7 @@ def test_connect_to_addon_client_task_with_timeout_reached_throws_exception(
     """Test that, given app, env, ECS cluster ARN and addon type, when the
     client agent fails to start, connect_to_addon_client_task calls
     addon_client_is_running with cluster ARN and addon type 15 times, but does
-    not call subprocess.call."""
+    not call subprocess.run."""
 
     task_name = mock_task_name(addon_type)
     ecs_client = mock_application.environments[env].session.client("ecs")
@@ -421,4 +497,4 @@ def test_connect_to_addon_client_task_with_timeout_reached_throws_exception(
 
     get_ecs_task_arns.assert_called_with(ecs_client, "test-arn", task_name)
     assert get_ecs_task_arns.call_count == 15
-    mock_subprocess.call.assert_not_called()
+    mock_subprocess.run.assert_not_called()

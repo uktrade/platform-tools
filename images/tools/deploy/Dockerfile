@@ -2,7 +2,7 @@ FROM public.ecr.aws/amazonlinux/amazonlinux:2023-minimal
 
 ARG PLATFORM_HELPER_VERSION
 ARG PLATFORM_HELPER_VERSION_OVERRIDE
-ARG TERRAFORM_VERSION="1.15.4"
+ARG TERRAFORM_VERSION="1.15.7" # Consult DBTP-3714 before increasing this past 1.17.3
 ARG PYTHON_VERSION="3.12"
 
 RUN dnf install -y \
@@ -29,7 +29,7 @@ RUN --mount=type=bind,source=.,target=/tmp/platform-tools,readonly \
         python${PYTHON_VERSION} -m pip install --no-cache-dir /tmp/platform-tools; \
     elif [ -n "${PLATFORM_HELPER_VERSION}" ]; then \
         echo "Installing Platform Helper from PyPI: ${PLATFORM_HELPER_VERSION}"; \
-        python${PYTHON_VERSION} -m pip install --no-cache-dir "dbt-platform-helper==${PLATFORM_HELPER_VERSION}"; \
+        python${PYTHON_VERSION} -m pip install --no-cache-dir --refresh-package=dbt-platform-helper "dbt-platform-helper==${PLATFORM_HELPER_VERSION}"; \
     else \
         echo "Only one of PLATFORM_HELPER_VERSION or PLATFORM_HELPER_VERSION_OVERRIDE must be set"; \
         exit 1; \

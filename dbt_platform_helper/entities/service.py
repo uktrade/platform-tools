@@ -257,7 +257,7 @@ class CronSchedule(BaseModel):
         if not CRON_REGEX.match(self.schedule):
             raise PlatformException(
                 f"Invalid cron expression: '{self.schedule}'. "
-                "Excepted format: '[Minute (0-59)] [Hour (0-23)] [Day of Month (1-31)] [Month (1-12)] [Day of Week (0-6)] [Year (1970-2199)]' e.g. '0 06 * * MON-FRI *'"
+                "Accepted format: '[Minute (0-59)] [Hour (0-23)] [Day of Month (1-31)] [Month (1-12)] [Day of Week (0-6)] [Year (1970-2199)]' e.g. '0 06 * * MON-FRI *'"
             )
 
         if not re.match(r"^(\d+)-(\d+)$", self.range):
@@ -297,16 +297,29 @@ class Count(BaseModel):
         default=None,
         description="Scheduled scaling actions",
     )
+    custom_policy: Optional[bool] = Field(
+        default=False,
+        description="Set to true if autoscaling policy is not managed by the platform (i.e. it's defined in custom terraform).",
+    )
 
     @model_validator(mode="after")
     def at_least_one_autoscaling_metric(self):
-
-        if not any(
+        managed_policy = any(
             [self.cpu_percentage, self.memory_percentage, self.requests_per_minute, self.schedules]
-        ):
+        )
+
+        if managed_policy and self.custom_policy:
             raise PlatformException(
-                "If autoscaling is enabled, you must define at least one metric or a cron schedule: "
-                "cpu_percentage, memory_percentage, requests_per_minute, or cron."
+                "Custom autoscaling policies cannot be used together with "
+                "platform-managed policies (i.e. cpu_percentage, memory_percentage,"
+                "requests_per_minute or cron schedules)."
+            )
+
+        if not managed_policy and not self.custom_policy:
+            raise PlatformException(
+                "If autoscaling is enabled, you must define at least one metric "
+                "(cpu_percentage, memory_percentage, requests_per_minute), "
+                "or a cron schedule, or a custom policy."
             )
 
         if not re.match(r"^(\d+)-(\d+)$", self.range):
@@ -342,13 +355,14 @@ class ServiceConfigEnvironmentOverride(BaseModel):
 class ServiceType(str, Enum):
     BACKEND_SERVICE = "Backend Service"
     LOAD_BALANCED_WEB_SERVICE = "Load Balanced Web Service"
+    LOAD_BALANCED_INTERNAL_SERVICE = "Load Balanced Internal Service"
     SCHEDULED_JOB = "Scheduled Job"
 
 
 class ServiceConfig(BaseModel):
     name: str = Field(description="Service name.")
     type: ServiceType = Field(
-        description=f"Type of service. Must one one of: '{ServiceType.LOAD_BALANCED_WEB_SERVICE.value}', '{ServiceType.BACKEND_SERVICE.value}'"
+        description=f"Type of service. Must one one of: '{ServiceType.LOAD_BALANCED_WEB_SERVICE.value}', '{ServiceType.BACKEND_SERVICE.value}', '{ServiceType.LOAD_BALANCED_INTERNAL_SERVICE.value}'"
     )
     http: Optional[Http] = Field(default=None)
 
@@ -392,15 +406,25 @@ class ServiceConfig(BaseModel):
                 raise PlatformException(
                     f"'timeout' is not allowed for service type == {self.type.value}"
                 )
-            if self.platform is not None:
+        return self
+
+    @model_validator(mode="after")
+    def check_http_alias_for_internal_service(self):
+        if self.type == ServiceType.LOAD_BALANCED_INTERNAL_SERVICE:
+            if self.http is None:
                 raise PlatformException(
-                    f"'platform' is not allowed for service type == {self.type.value}"
+                    f"A 'http' block must be provided when service type == {self.type.value}"
+                )
+            alias_count = len(self.http.alias or [])
+            if alias_count != 1:
+                raise PlatformException(
+                    f"'http.alias' must contain exeactly 1 entry when service type == {self.type.value}"
                 )
         return self
 
     schedule: Optional[str] = Field(
         default=None,
-        description="Set schedule for Scheduled Job (e.g. 'none', 'rate(5 minutes)', '5 * * * ?').",
+        description="Set schedule for Scheduled Job (cron expression e.g. '5 * * * ?', or 'none').",
     )
     retries: Optional[int] = Field(
         default=None, description="Set retries for Scheduled Job (e.g. 1)."
@@ -409,7 +433,8 @@ class ServiceConfig(BaseModel):
         default=None, description="Set timeout for Scheduled Job in seconds (e.g. 300)."
     )
     platform: Optional[str] = Field(
-        default=None, description="Set platform for Scheduled Job (e.g. 'x86_64' or 'arm64')."
+        default="X86_64",
+        description="Set the CPU architecture that the container image was built for (e.g. 'X86_64' or 'ARM64').",
     )
     sidecars: Optional[dict[str, Sidecar]] = Field(default=None)
     image: Image = Field()
@@ -456,3 +481,15 @@ class ServiceConfig(BaseModel):
     local_version_tracker_terraform_source: ClassVar[str] = (
         "../../../../../platform-tools/terraform/version-tracker"
     )
+
+    @field_validator("schedule", mode="after")
+    @classmethod
+    def is_job_schedule_valid(cls, value: str) -> str:
+        if value == "none":
+            return value
+        if not CRON_REGEX.match(value):
+            raise PlatformException(
+                f"Invalid cron expression: '{value}'. "
+                "Accepted format: '[Minute (0-59)] [Hour (0-23)] [Day of Month (1-31)] [Month (1-12)] [Day of Week (0-6)] [Year (1970-2199)]' e.g. '0 06 * * MON-FRI *'"
+            )
+        return value

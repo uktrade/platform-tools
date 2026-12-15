@@ -228,6 +228,8 @@ data "aws_iam_policy_document" "ec2_read_access" {
       "ec2:DescribeNetworkInterfaces",
       "ec2:DescribePrefixLists",
       "ec2:DescribeVpcEndpoints",
+      "ec2:DescribeAccountAttributes",
+      "ec2:DescribeInternetGateways"
     ]
     resources = [
       "*"
@@ -341,6 +343,25 @@ data "aws_iam_policy_document" "load_balancer" {
       "arn:aws:cloudfront::${data.aws_caller_identity.current.account_id}:cache-policy/*"
     ]
   }
+
+  statement {
+    sid    = "AllowCreateElasticLoadBalancingServiceLinkedRole"
+    effect = "Allow"
+
+    actions = [
+      "iam:CreateServiceLinkedRole" # Required during ALB creation
+    ]
+
+    resources = [
+      "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/aws-service-role/elasticloadbalancing.amazonaws.com/AWSServiceRoleForElasticLoadBalancing"
+    ]
+
+    condition {
+      test     = "StringLike"
+      values   = ["elasticloadbalancing.amazonaws.com"]
+      variable = "iam:AWSServiceName"
+    }
+  }
 }
 
 resource "aws_iam_policy" "load_balancer" {
@@ -355,6 +376,7 @@ data "aws_iam_policy_document" "certificate" {
     actions = [
       "acm:RequestCertificate",
       "acm:AddTagsToCertificate",
+      "acm:DeleteCertificate",
       "acm:DescribeCertificate",
       "acm:ListTagsForCertificate",
     ]
@@ -369,6 +391,15 @@ data "aws_iam_policy_document" "certificate" {
     ]
     resources = [
       "*"
+    ]
+  }
+
+  statement {
+    actions = [
+      "acm:GetCertificate"
+    ]
+    resources = [
+      "arn:aws:acm:${local.account_region}:certificate/*"
     ]
   }
 }
@@ -506,7 +537,7 @@ data "aws_iam_policy_document" "postgres" {
     ]
 
     resources = flatten([for env in local.environment_config : [
-      "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${var.application}-${env.name}-*",
+      "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/*${var.application}-${env.name}-*",
       "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/rds-enhanced-monitoring-*"
       ]
     ])
@@ -659,6 +690,8 @@ data "aws_iam_policy_document" "ecs" {
       "ecs:DescribeClusters",
       "ecs:DeleteCluster",
       "ecs:PutClusterCapacityProviders",
+      "ecs:UntagResource",
+      "ecs:ListTagsForResource"
     ]
     resources = [
       for env in local.environment_config :
@@ -721,6 +754,25 @@ data "aws_iam_policy_document" "ecs" {
     resources = [
       "*"
     ]
+  }
+
+  statement {
+    sid    = "AllowCreateECSServiceLinkedRole"
+    effect = "Allow"
+
+    actions = [
+      "iam:CreateServiceLinkedRole" # Required for provisionning 'aws_ecs_cluster_capacity_providers' and other ECS resources
+    ]
+
+    resources = [
+      "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/aws-service-role/ecs.amazonaws.com/AWSServiceRoleForECS"
+    ]
+
+    condition {
+      test     = "StringLike"
+      values   = ["ecs.amazonaws.com"]
+      variable = "iam:AWSServiceName"
+    }
   }
 }
 
@@ -922,6 +974,7 @@ data "aws_iam_policy_document" "iam" {
       "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${var.application}-${env.name}-*-conduit-task-role",
       "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${var.application}-${env.name}-*-conduit-exec-role",
       "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${var.application}-${env.name}-invalidate-cache",
+      "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${var.application}-${env.name}-guardduty-*-role",
       ]
     ])
   }
@@ -968,11 +1021,14 @@ data "aws_iam_policy_document" "iam" {
       "iam:CreatePolicy",
       "iam:DeletePolicy",
       "iam:DeletePolicyVersion",
-      "iam:ListPolicyVersions"
+      "iam:ListPolicyVersions",
+      "iam:TagPolicy"
     ]
-    resources = [for environment in local.environment_config :
-      "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/${var.application}/codebuild/${var.application}-${environment.name}-ecs-permissions"
-    ]
+    resources = flatten([for environment in local.environment_config : [
+      "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/${var.application}/codebuild/${var.application}-${environment.name}-ecs-permissions",
+      "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/${var.application}-${environment.name}-guardduty-*-policy"
+      ]
+    ])
   }
 }
 
@@ -1048,6 +1104,8 @@ resource "aws_iam_policy" "codepipeline" {
 }
 
 data "aws_iam_policy_document" "extensions" {
+  # checkov:skip=CKV_AWS_111:Permissions required to enable GuardDuty
+  # checkov:skip=CKV_AWS_356:Permissions required to enable GuardDuty
   # REDIS
   statement {
     actions = [
@@ -1060,6 +1118,18 @@ data "aws_iam_policy_document" "extensions" {
     ]
     resources = [
       "arn:aws:elasticache:${local.account_region}:subnetgroup:*"
+    ]
+  }
+
+
+  # SNS
+  statement {
+    actions = [
+      "sns:GetTopicAttributes",
+    ]
+
+    resources = [
+      "arn:aws:sns:${local.account_region}:*"
     ]
   }
 
@@ -1157,6 +1227,79 @@ data "aws_iam_policy_document" "extensions" {
     ]
   }
 
+  # SNS
+  statement {
+    effect = "Allow"
+
+    actions = [
+      "sns:GetTopicAttributes",
+      "sns:ListTagsForResource",
+      "sns:SetTopicAttributes",
+      "sns:TagResource",
+      "sns:DeleteTopic",
+      "sns:CreateTopic"
+    ]
+
+    resources = [for env in local.environment_config :
+      "arn:aws:sns:eu-west-2:${data.aws_caller_identity.current.account_id}:${var.application}-${env.name}-*"
+    ]
+  }
+
+  statement {
+    effect = "Allow"
+
+    actions = [
+      "sns:GetSubscriptionAttributes",
+      "sns:Unsubscribe",
+      "sns:Subscribe"
+    ]
+
+    resources = [
+      "arn:aws:sns:eu-west-2:*"
+    ]
+
+    condition {
+      test     = "ForAnyValue:StringLike"
+      variable = "aws:ResourceOrgPaths"
+      values   = local.is_prod_account ? local.org_ids.prod : local.org_ids.non_prod
+    }
+  }
+
+  # SQS
+  statement {
+    effect = "Allow"
+
+    actions = [
+      "sqs:GetQueueAttributes",
+      "sqs:ListQueueTags",
+      "sqs:TagQueue",
+      "sqs:SetQueueAttributes",
+      "sqs:DeleteQueue",
+      "sqs:CreateQueue"
+    ]
+
+    resources = [for env in local.environment_config :
+      "arn:aws:sqs:eu-west-2:${data.aws_caller_identity.current.account_id}:${var.application}-${env.name}-*"
+    ]
+  }
+
+  statement {
+    sid    = "GuardDutyMalwareProtectionPlans"
+    effect = "Allow"
+
+    actions = [
+      "guardduty:CreateMalwareProtectionPlan",
+      "guardduty:UpdateMalwareProtectionPlan",
+      "guardduty:DeleteMalwareProtectionPlan",
+      "guardduty:GetMalwareProtectionPlan",
+      "guardduty:ListMalwareProtectionPlans",
+      "guardduty:ListTagsForResource",
+      "guardduty:TagResource",
+      "guardduty:UntagResource"
+    ]
+
+    resources = ["*"]
+  }
 }
 
 resource "aws_iam_policy" "extensions" {

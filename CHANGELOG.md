@@ -1,5 +1,237 @@
 # Changelog
 
+## [16.1.0](https://github.com/uktrade/platform-tools/compare/16.0.1...16.1.0) (2026-12-09)
+
+
+### Features
+
+* Add SNS and SQS capabilities (DBTP-3447) ([#1687](https://github.com/uktrade/platform-tools/issues/1687)) ([8ee2008](https://github.com/uktrade/platform-tools/commit/8ee20085bc42542ec102a6ba2139ae6626d0490b))
+
+
+### Bug Fixes
+
+* Remediate critical vulnerabilities found by Datadog Code Security (DBTP-3696) ([#1747](https://github.com/uktrade/platform-tools/issues/1747)) ([d3dddda](https://github.com/uktrade/platform-tools/commit/d3dddda249f974b8db20da5cbfce44630fc42dff))
+* Remediate high vulnerabilities found by Datadog Code Security (DBTP-3696) ([#1748](https://github.com/uktrade/platform-tools/issues/1748)) ([253504c](https://github.com/uktrade/platform-tools/commit/253504c258b1427b15adc1b08f44cba566872b23))
+
+
+### Dependencies
+
+* Bump the minor-and-patch group across 2 directories with 1 update ([#1750](https://github.com/uktrade/platform-tools/issues/1750)) ([5cdb8d6](https://github.com/uktrade/platform-tools/commit/5cdb8d6c3ad2cf7d7698e50e04961769976fb51a))
+
+## [16.0.1](https://github.com/uktrade/platform-tools/compare/16.0.0...16.0.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* S3 lifecycle versioning error (off-ticket) ([#1751](https://github.com/uktrade/platform-tools/issues/1751)) ([ffcbb63](https://github.com/uktrade/platform-tools/commit/ffcbb635f927c5477230c3a346a8faa93e9fca17))
+
+
+### Dependencies
+
+* Bump slack-sdk from 3.46.0 to 3.47.0 in the minor-and-patch group ([#1732](https://github.com/uktrade/platform-tools/issues/1732)) ([a22ba7d](https://github.com/uktrade/platform-tools/commit/a22ba7d93e00cfa5ab8401ea41f19fa7a50b8f07))
+* Bump the minor-and-patch group across 2 directories with 1 update ([#1742](https://github.com/uktrade/platform-tools/issues/1742)) ([ac01095](https://github.com/uktrade/platform-tools/commit/ac01095dde0667686c52e94d781d1f242b20432c))
+* Bump the minor-and-patch group with 3 updates ([#1737](https://github.com/uktrade/platform-tools/issues/1737)) ([86e16d6](https://github.com/uktrade/platform-tools/commit/86e16d6984a71839cdaa4f422c10e749a06c256d))
+
+## [16.0.0](https://github.com/uktrade/platform-tools/compare/15.38.0...16.0.0) (2026-11-18)
+
+
+### ⚠ BREAKING CHANGES
+
+* Drop support for Python 3.10 (off-ticket) ([#1728](https://github.com/uktrade/platform-tools/issues/1728))
+
+### Features
+
+* Allow injection of environment variables at deploy time (DBTP-3595) ([#1704](https://github.com/uktrade/platform-tools/issues/1704)) ([6dfc294](https://github.com/uktrade/platform-tools/commit/6dfc2942530b659d73f3a6e584a859611fad4db9))
+* Codebase build and deploy will error for a migrated codebase (off-ticket) ([#1715](https://github.com/uktrade/platform-tools/issues/1715)) ([5ff2c83](https://github.com/uktrade/platform-tools/commit/5ff2c83ad9f0592d4cbee6bc049b7bab6f86c4fc))
+* Drop support for Python 3.10 (off-ticket) ([#1728](https://github.com/uktrade/platform-tools/issues/1728)) ([744e533](https://github.com/uktrade/platform-tools/commit/744e533b71a990bbf14173c3a8c1d1d944582c26))
+* Skip VPC origins in origin-verify secret rotation (DBTP-3633) ([#1724](https://github.com/uktrade/platform-tools/issues/1724)) ([ba07571](https://github.com/uktrade/platform-tools/commit/ba075718e11875dd31b1619e3129a664469dc419))
+* Store version-tracker value in SSM param description for DataDog (DBTP-3629) ([#1718](https://github.com/uktrade/platform-tools/issues/1718)) ([92e7011](https://github.com/uktrade/platform-tools/commit/92e7011cbe84252f0953f82cd5b75a5b6e186c79))
+* Update Opensearch Config Lambda for Audit Logs (DBTP-2049) ([#1653](https://github.com/uktrade/platform-tools/issues/1653)) ([1a82833](https://github.com/uktrade/platform-tools/commit/1a82833fe1d24bf2379ed82ad9bee774d50b14a8))
+
+
+### Bug Fixes
+
+* Alb maint page fix (DBTP-3473) ([#1720](https://github.com/uktrade/platform-tools/issues/1720)) ([090221e](https://github.com/uktrade/platform-tools/commit/090221e3d711457aeabc5e298fabc247da51f733))
+* Ignore AWS-managed tag on ECS cluster resource (off-ticket) ([#1729](https://github.com/uktrade/platform-tools/issues/1729)) ([66afdbe](https://github.com/uktrade/platform-tools/commit/66afdbe96da27b1cda7ba4f42d25bf65ab792dd9))
+* Pass the platform-helper version to service terraform (off-ticket) ([#1709](https://github.com/uktrade/platform-tools/issues/1709)) ([86a9624](https://github.com/uktrade/platform-tools/commit/86a96247d07025ebef4fc9affd65e4ad280e62c1))
+
+
+### Dependencies
+
+* Bump certifi from 2025.8.3 to 2026.10.19 ([#1692](https://github.com/uktrade/platform-tools/issues/1692)) ([048fb27](https://github.com/uktrade/platform-tools/commit/048fb278604f0998ceff666886d597acbbbe1a4b))
+* Bump pydantic from 2.13.5 to 2.14.1 in the minor-and-patch group across 1 directory ([#1682](https://github.com/uktrade/platform-tools/issues/1682)) ([7166a50](https://github.com/uktrade/platform-tools/commit/7166a50ffa0a9b202c0df3627d7ec1a04bbdda7f))
+* Bump slack-sdk from 3.44.1 to 3.45.0 in the minor-and-patch group across 1 directory ([#1672](https://github.com/uktrade/platform-tools/issues/1672)) ([f5a0a96](https://github.com/uktrade/platform-tools/commit/f5a0a965904d1b74bf949fbd0df0a1e723eabee2))
+* Bump the minor-and-patch group across 1 directory with 3 updates ([#1721](https://github.com/uktrade/platform-tools/issues/1721)) ([56bc7ab](https://github.com/uktrade/platform-tools/commit/56bc7abfd67a610468e425f1046da9bf61ee20b9))
+* Bump the minor-and-patch group across 2 directories with 1 update ([#1673](https://github.com/uktrade/platform-tools/issues/1673)) ([dfd0a59](https://github.com/uktrade/platform-tools/commit/dfd0a59cd34649081089a892713f9feaaa73bab7))
+* Bump the minor-and-patch group across 2 directories with 1 update ([#1726](https://github.com/uktrade/platform-tools/issues/1726)) ([8612c5a](https://github.com/uktrade/platform-tools/commit/8612c5a3f7448ac46263c43aa05c4d70a40c7c36))
+* Bump the minor-and-patch group across 3 directories with 1 update ([#1684](https://github.com/uktrade/platform-tools/issues/1684)) ([088a42b](https://github.com/uktrade/platform-tools/commit/088a42be6d9c4783f2544777bd563bc2cfc5ada7))
+* Bump urllib3 from 2.7.0 to 2.8.0 ([#1670](https://github.com/uktrade/platform-tools/issues/1670)) ([ddec42c](https://github.com/uktrade/platform-tools/commit/ddec42c6a9af8d0ed459bce271ff8681ea89451f))
+
+## [15.38.0](https://github.com/uktrade/platform-tools/compare/15.37.0...15.38.0) (2026-10-14)
+
+
+### Features
+
+* Optional config to add GuardDuty protection to S3 (DBTP-3443) ([#1659](https://github.com/uktrade/platform-tools/issues/1659)) ([4188b15](https://github.com/uktrade/platform-tools/commit/4188b15738c77be6b3191fac9256139cf2a59c79))
+
+
+### Bug Fixes
+
+* Disable webhook PR approval (off-ticket) ([#1663](https://github.com/uktrade/platform-tools/issues/1663)) ([ab42198](https://github.com/uktrade/platform-tools/commit/ab42198a973958fc981a9ff4f0d2d92a4d18131b))
+* Give env pipeline role permissions for GuardDuty (DBTP-3443) ([#1678](https://github.com/uktrade/platform-tools/issues/1678)) ([b8f361f](https://github.com/uktrade/platform-tools/commit/b8f361fcf4a510e18fb960051d0be90023972ceb))
+
+
+### Dependencies
+
+* Bump psycopg2-binary from 2.9.12 to 2.9.13 in the minor-and-patch group across 1 directory ([#1660](https://github.com/uktrade/platform-tools/issues/1660)) ([e3ffaee](https://github.com/uktrade/platform-tools/commit/e3ffaee072e86d8b2052acea3e25cbc0c9291ae2))
+* Bump the minor-and-patch group across 3 directories with 1 update ([#1662](https://github.com/uktrade/platform-tools/issues/1662)) ([c6c3d68](https://github.com/uktrade/platform-tools/commit/c6c3d68e812f5a2d724360fcad2b264dc27af5f6))
+
+## [15.37.0](https://github.com/uktrade/platform-tools/compare/15.36.0...15.37.0) (2026-09-14)
+
+
+### Features
+
+* Remove CDN SANs from ALB certificate (DBTP-3267) ([#1631](https://github.com/uktrade/platform-tools/issues/1631)) ([799e09a](https://github.com/uktrade/platform-tools/commit/799e09aecdb183497dff115b3a9e8f75bd67b458))
+* Remove old IAM role (DBTP-3408) ([#1655](https://github.com/uktrade/platform-tools/issues/1655)) ([cc2befa](https://github.com/uktrade/platform-tools/commit/cc2befad24b7c93d118f9b0c271f7a02bda044ea))
+* Swap terraform state lock location from dynamodb to s3 (DBTP-2286) ([#1650](https://github.com/uktrade/platform-tools/issues/1650)) ([7be197f](https://github.com/uktrade/platform-tools/commit/7be197fd06964e2bb839d7087fafdafebe10b3e9))
+* Use new bucket for production ALB logs (SR-2696) ([#1649](https://github.com/uktrade/platform-tools/issues/1649)) ([dc1f987](https://github.com/uktrade/platform-tools/commit/dc1f9872090c485456f89b662a6e48caebaaeb85))
+
+
+### Dependencies
+
+* Bump slack-sdk from 3.44.0 to 3.44.1 in the minor-and-patch group ([#1656](https://github.com/uktrade/platform-tools/issues/1656)) ([8e9f78d](https://github.com/uktrade/platform-tools/commit/8e9f78dbe28fcf3d65d85286eec277a686cc97dd))
+* Bump the minor-and-patch group across 3 directories with 1 update ([#1638](https://github.com/uktrade/platform-tools/issues/1638)) ([241b37e](https://github.com/uktrade/platform-tools/commit/241b37e4f571665451b75d07c69f52a327c64c22))
+* Bump the minor-and-patch group across 3 directories with 1 update ([#1658](https://github.com/uktrade/platform-tools/issues/1658)) ([2742d48](https://github.com/uktrade/platform-tools/commit/2742d4869905f7eaf6d0d5d953485f522f5e7d21))
+* Bump the minor-and-patch group with 3 updates ([#1652](https://github.com/uktrade/platform-tools/issues/1652)) ([e2bed8c](https://github.com/uktrade/platform-tools/commit/e2bed8c23f180468bd4586f2cc73eb2a2ae1f79e))
+
+## [15.36.0](https://github.com/uktrade/platform-tools/compare/15.35.1...15.36.0) (2026-09-03)
+
+
+### Features
+
+* Restrict ECR repository resource-based policy based on pipeline mode (DBTP-3170) ([#1625](https://github.com/uktrade/platform-tools/issues/1625)) ([1646f43](https://github.com/uktrade/platform-tools/commit/1646f439b929f3d751ba7a33856a2b0d17869f60))
+* Update Opensearch Config Lambda for Audit Logs (DBTP-2049) ([#1619](https://github.com/uktrade/platform-tools/issues/1619)) ([5b12a74](https://github.com/uktrade/platform-tools/commit/5b12a745f60006b42384deb99b64af84a7ef2caf))
+
+
+### Bug Fixes
+
+* Add GetParametersByPath needed for scheduled job codebuild permissions (Off-ticket) ([#1644](https://github.com/uktrade/platform-tools/issues/1644)) ([8b23a57](https://github.com/uktrade/platform-tools/commit/8b23a57e5d1980abf0d99d1e181b085482b0ea43))
+* Maintenance page target group lookup - ensure always selects the correct rules to update (Off-ticket) ([#1639](https://github.com/uktrade/platform-tools/issues/1639)) ([06fc9d5](https://github.com/uktrade/platform-tools/commit/06fc9d53b5b6687fdbbcfcf2fdca12f61d728b14))
+* Prevent deploy-image-tools build from failing (off-ticket) ([#1642](https://github.com/uktrade/platform-tools/issues/1642)) ([261e0b0](https://github.com/uktrade/platform-tools/commit/261e0b0796bbd01db5f497bc23ec196a9956d911))
+
+## [15.35.1](https://github.com/uktrade/platform-tools/compare/15.35.0...15.35.1) (2026-09-01)
+
+
+### Bug Fixes
+
+* Ignore pre/post deploy depending on pipeline_mode (off-ticket) ([#1640](https://github.com/uktrade/platform-tools/issues/1640)) ([148e166](https://github.com/uktrade/platform-tools/commit/148e1668d437535a8ac9cb865268912b5a0b56d4))
+
+## [15.35.0](https://github.com/uktrade/platform-tools/compare/15.34.1...15.35.0) (2026-08-28)
+
+
+### Features
+
+* Allow overriding the default key policy for statefile-backend (SR-4918) ([#1608](https://github.com/uktrade/platform-tools/issues/1608)) ([09d7c14](https://github.com/uktrade/platform-tools/commit/09d7c142f0ac5bb3ae414843408f8d6dc494fb8d))
+* Grant permissions to GHA roles for KMS key management (SR-4918) ([#1620](https://github.com/uktrade/platform-tools/issues/1620)) ([61edaee](https://github.com/uktrade/platform-tools/commit/61edaee02629de3fdee685ff9198f3f9c3ff907b))
+* IAM permissions to run scheduled jobs (DBTP-3282) ([#1617](https://github.com/uktrade/platform-tools/issues/1617)) ([5981898](https://github.com/uktrade/platform-tools/commit/59818986b2dcee89a2cd7e78698f6170e7e0a5af))
+* Replace dynamodb with s3 for terraform state lock (DBTP-2268) ([#1632](https://github.com/uktrade/platform-tools/issues/1632)) ([48bf7f1](https://github.com/uktrade/platform-tools/commit/48bf7f1f5135ec902acf978d0bf61ef05d2db24d))
+* Restrict ECR repository resource-based policy based on pipeline mode (DBTP-3170) ([#1546](https://github.com/uktrade/platform-tools/issues/1546)) ([79cc60e](https://github.com/uktrade/platform-tools/commit/79cc60e089f331f6964d9ed9524d33d9769d7d2d))
+* Support inputting either an image digest or an image tag, but never both (DBTP-3150) ([#1623](https://github.com/uktrade/platform-tools/issues/1623)) ([5c2fe06](https://github.com/uktrade/platform-tools/commit/5c2fe06025e6baf4d06d31fac3e17f62a6cca812))
+* Update SSL policy for ALB HTTPS listener (DBTP-3171) ([#1626](https://github.com/uktrade/platform-tools/issues/1626)) ([5bfbcac](https://github.com/uktrade/platform-tools/commit/5bfbcacf5bd10f0501bc2395d6691b86ddc14909))
+* Use new bucket for non-production ALB logs (SR-2696) ([#1594](https://github.com/uktrade/platform-tools/issues/1594)) ([3edca75](https://github.com/uktrade/platform-tools/commit/3edca758ae7c0be96c21513555f37f1d8016c57f))
+
+
+### Bug Fixes
+
+* Fix for each in Privatelink Cert Validation (off-ticket) ([#1600](https://github.com/uktrade/platform-tools/issues/1600)) ([7076ce2](https://github.com/uktrade/platform-tools/commit/7076ce25aa6cd1605e19b2e37a21c788bb15b3d6))
+* Preserve current ECS desired count during deploy instead of resetting to autoscaling minimum (DBTP-3323) ([#1616](https://github.com/uktrade/platform-tools/issues/1616)) ([e8376fb](https://github.com/uktrade/platform-tools/commit/e8376fba38f42c7c09bb77fb64de6bdc7b29b54f))
+* Update lambda layer version to 10 (off-ticket) ([#1636](https://github.com/uktrade/platform-tools/issues/1636)) ([187f555](https://github.com/uktrade/platform-tools/commit/187f55512db57de13b29c8889e380df2b266f737))
+
+
+### Dependencies
+
+* Bump datadog/datadog in /terraform/datadog ([#1584](https://github.com/uktrade/platform-tools/issues/1584)) ([44e4f2a](https://github.com/uktrade/platform-tools/commit/44e4f2a2e27ddac5aac78fb85fab5658245c3c85))
+
+## [15.34.1](https://github.com/uktrade/platform-tools/compare/15.34.0...15.34.1) (2026-07-29)
+
+
+### Bug Fixes
+
+* Block v6.57.0 of terraform-provider-aws (off-ticket) ([#1589](https://github.com/uktrade/platform-tools/issues/1589)) ([c8883dd](https://github.com/uktrade/platform-tools/commit/c8883dddf50a24dcca2359e0afc43ae820575699))
+
+## [15.34.0](https://github.com/uktrade/platform-tools/compare/15.33.0...15.34.0) (2026-07-28)
+
+
+### Features
+
+* Allow codebase pipelines without a list of services (DBTP-3184) ([#1547](https://github.com/uktrade/platform-tools/issues/1547)) ([96f2bba](https://github.com/uktrade/platform-tools/commit/96f2bba232fe8bb36608416a08a94e92eca1e18d))
+* Change to support new BYOD CI/CD process (DBTP-3181) ([#1557](https://github.com/uktrade/platform-tools/issues/1557)) ([a44a66a](https://github.com/uktrade/platform-tools/commit/a44a66a07c1738109984bbde58d4f8e35028808a))
+* Privatelink Producer module (DBTP-2925) ([#1524](https://github.com/uktrade/platform-tools/issues/1524)) ([1570c46](https://github.com/uktrade/platform-tools/commit/1570c46f27e1124d9160b1a0e18eb350f5e4f75b))
+* Privatelink Service Infra (DBTP-2925) ([#1525](https://github.com/uktrade/platform-tools/issues/1525)) ([d08539b](https://github.com/uktrade/platform-tools/commit/d08539b2ff5fd6cb6601fd97ae7197a3ede37fbd))
+* Support for custom autoscaling policies (DBTP-2907) ([#1572](https://github.com/uktrade/platform-tools/issues/1572)) ([57e8a0c](https://github.com/uktrade/platform-tools/commit/57e8a0c352c9b468268500ee26efc6794d168a5d))
+* Upgrade all remaining Redis caches to Valkey (DBTP-3081) ([#1582](https://github.com/uktrade/platform-tools/issues/1582)) ([dac7513](https://github.com/uktrade/platform-tools/commit/dac751395eea4a6fe9d47754d49c8a085ddbaf8c))
+
+
+### Bug Fixes
+
+* Enable Paketo image build notifications by default (off-ticket) ([#1577](https://github.com/uktrade/platform-tools/issues/1577)) ([e543c0a](https://github.com/uktrade/platform-tools/commit/e543c0ad62c7ab6d4d1be155e56998e6ff42c9c5))
+* Fix CI failures (off-ticket) ([#1575](https://github.com/uktrade/platform-tools/issues/1575)) ([aa047e2](https://github.com/uktrade/platform-tools/commit/aa047e277c2565dd4c5c8c6e044d07bdcb07d97f))
+* Fix resource creation order when creating an opensearch extension (off-ticket) ([#1556](https://github.com/uktrade/platform-tools/issues/1556)) ([d92e90b](https://github.com/uktrade/platform-tools/commit/d92e90b5aff4f3f33ca130be3d1c012d36b3d0dc))
+* Missing dependency when provisioning service with request scaling (off-ticket) ([#1289](https://github.com/uktrade/platform-tools/issues/1289)) ([5a46937](https://github.com/uktrade/platform-tools/commit/5a46937c4f18c47b551d51475bc1bccd069716c1))
+
+
+### Dependencies
+
+* Bump click from 8.3.3 to 8.4.1 ([#1531](https://github.com/uktrade/platform-tools/issues/1531)) ([cb433ed](https://github.com/uktrade/platform-tools/commit/cb433eddc9017a7b72a0b47fe46d788c0db4795f))
+* Bump click from 8.4.1 to 8.4.2 ([#1543](https://github.com/uktrade/platform-tools/issues/1543)) ([d89077d](https://github.com/uktrade/platform-tools/commit/d89077db4536d2f6704e45651e2c549a0af4e0e3))
+* Bump datadog/datadog in /terraform/datadog ([#1522](https://github.com/uktrade/platform-tools/issues/1522)) ([9adc39d](https://github.com/uktrade/platform-tools/commit/9adc39d0aa13604a40f4b3d96f406d0182b53a8f))
+* Bump datadog/datadog in /terraform/datadog ([#1549](https://github.com/uktrade/platform-tools/issues/1549)) ([478c44c](https://github.com/uktrade/platform-tools/commit/478c44c05a38a7b006fec4c59d98af0b47822f69))
+* Bump prettytable from 3.17.0 to 3.18.0 ([#1537](https://github.com/uktrade/platform-tools/issues/1537)) ([5227003](https://github.com/uktrade/platform-tools/commit/52270035ff927f864db3950843bbb3f3f5e25905))
+* Bump requests from 2.33.1 to 2.34.2 ([#1538](https://github.com/uktrade/platform-tools/issues/1538)) ([f3ea681](https://github.com/uktrade/platform-tools/commit/f3ea681742706b0f2751e6478d4fd0f19ee560b1))
+* Bump slack-sdk from 3.41.0 to 3.42.0 ([#1532](https://github.com/uktrade/platform-tools/issues/1532)) ([51b2441](https://github.com/uktrade/platform-tools/commit/51b2441de9b599b206511f31f8a02d784b7189dc))
+* Bump slack-sdk from 3.42.0 to 3.43.0 ([#1550](https://github.com/uktrade/platform-tools/issues/1550)) ([853a27f](https://github.com/uktrade/platform-tools/commit/853a27ffac84d03704e547d0a73d637aceec9e98))
+
+## [15.33.0](https://github.com/uktrade/platform-tools/compare/15.32.0...15.33.0) (2026-06-25)
+
+
+### Features
+
+* Add ability to disable AWS CodePipelines (DBTP-3072) ([#1500](https://github.com/uktrade/platform-tools/issues/1500)) ([ecf78e2](https://github.com/uktrade/platform-tools/commit/ecf78e279a7dfe46b74689fd09fa5f84dc67f110))
+* Switch Redis 7.1 to Valkey 7.2 in non-great prod (DBTP-3081) ([#1523](https://github.com/uktrade/platform-tools/issues/1523)) ([7817ca4](https://github.com/uktrade/platform-tools/commit/7817ca41640241cbf2c36193b984f3045cdb72be))
+
+
+### Bug Fixes
+
+* Duplicate resource error when multiple codebases with pre/post deploy stage (Off-ticket) ([#1521](https://github.com/uktrade/platform-tools/issues/1521)) ([78a599f](https://github.com/uktrade/platform-tools/commit/78a599fb83e49f24f6b560d09d320e60a7ea0b8a))
+
+
+### Dependencies
+
+* Bump datadog/datadog in /terraform/datadog ([#1513](https://github.com/uktrade/platform-tools/issues/1513)) ([304e21a](https://github.com/uktrade/platform-tools/commit/304e21ae68c27984294a34d6d1af83ae2200f284))
+* Bump pydantic from 2.13.3 to 2.13.4 ([#1455](https://github.com/uktrade/platform-tools/issues/1455)) ([af99e54](https://github.com/uktrade/platform-tools/commit/af99e54b67e41b8c0c959b44916bed3058f9a8d7))
+
+## [15.32.0](https://github.com/uktrade/platform-tools/compare/15.31.2...15.32.0) (2026-06-18)
+
+
+### Features
+
+* Deprecate unused CDN-related options from platform config (DBTP-2702) ([#1493](https://github.com/uktrade/platform-tools/issues/1493)) ([0e485ae](https://github.com/uktrade/platform-tools/commit/0e485ae2b325814954069a424d73a746a404c9fb))
+* Switch the source of truth for cdn_domain_list (DBTP-2701) ([#1504](https://github.com/uktrade/platform-tools/issues/1504)) ([40f0237](https://github.com/uktrade/platform-tools/commit/40f02378c17003c5be176c03dd9ce85273e8532f))
+
+
+### Bug Fixes
+
+* Custom codebuild stage permissions for de-copilotted scheduled jobs (DBTP-2384) ([#1517](https://github.com/uktrade/platform-tools/issues/1517)) ([644d5f4](https://github.com/uktrade/platform-tools/commit/644d5f49f66f999d31bb48769ea1110fb9e9931f))
+* Handle multi-command entrypoints in migrate command (off-ticket) ([#1497](https://github.com/uktrade/platform-tools/issues/1497)) ([e3157e5](https://github.com/uktrade/platform-tools/commit/e3157e51b3f7b650d53db069ef4e524835603d7c))
+* Wait for new PH version to become available on PyPI (off-ticket) ([#1501](https://github.com/uktrade/platform-tools/issues/1501)) ([590341e](https://github.com/uktrade/platform-tools/commit/590341e5e4ac5eec32086ae6d225206f8d7d7de8))
+
+## [15.31.2](https://github.com/uktrade/platform-tools/compare/15.31.1...15.31.2) (2026-06-05)
+
+
+### Bug Fixes
+
+* Use random string for lambda name (DBTP-2960) ([#1495](https://github.com/uktrade/platform-tools/issues/1495)) ([ce1b5a0](https://github.com/uktrade/platform-tools/commit/ce1b5a0707f68f09fe9f2b36b504b86660d610f8))
+
 ## [15.31.1](https://github.com/uktrade/platform-tools/compare/15.31.0...15.31.1) (2026-06-04)
 
 

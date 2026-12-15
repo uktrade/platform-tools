@@ -9,8 +9,8 @@ CHECK_INTERVAL=60
 CLIENT_TASK="redis-cli"
 
 while [ $CHECK_COUNT -lt $CHECK_NUMBER ]; do
-  sleep $CHECK_INTERVAL
-  TASKS_RUNNING="$(ps -e -o pid,comm | grep -c "$CLIENT_TASK")"
+  sleep "$CHECK_INTERVAL"
+  TASKS_RUNNING="$(pgrep -c -x "$CLIENT_TASK")"
 
   if [[ $TASKS_RUNNING == 0 ]]; then
      CHECK_COUNT=$(( $CHECK_COUNT + 1 ))
@@ -21,10 +21,5 @@ while [ $CHECK_COUNT -lt $CHECK_NUMBER ]; do
      echo "$TASKS_RUNNING clients are connected"
   fi
 done
-
-# Trigger CloudFormation stack delete before shutting down
-if [[ ! -z $ECS_CONTAINER_METADATA_URI_V4 ]]; then
-  aws cloudformation delete-stack --stack-name task-$(curl $ECS_CONTAINER_METADATA_URI_V4 -s | jq -r ".Name")
-fi
 
 echo "Shutting down"

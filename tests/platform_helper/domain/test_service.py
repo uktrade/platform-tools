@@ -15,6 +15,7 @@ from dbt_platform_helper.domain.service import ContainerNotFoundException
 from dbt_platform_helper.domain.service import ExecNotAllowedForServiceException
 from dbt_platform_helper.domain.service import ManagedPlatformClusterNotFoundException
 from dbt_platform_helper.domain.service import ServiceManager
+from dbt_platform_helper.domain.service import ServiceManagerException
 from dbt_platform_helper.domain.service import ServiceNotFoundException
 from dbt_platform_helper.domain.service import TaskNotFoundException
 from dbt_platform_helper.platform_exception import PlatformException
@@ -231,10 +232,11 @@ class ServiceManagerMocks:
 
 
 def get_ecs_update_service_response(
-    service_name="myapp-dev-web", deployment_id="deployment-abc", events=None
+    service_name="myapp-dev-web", deployment_id="deployment-abc", events=None, desired_count=1
 ):
     return {
         "serviceName": service_name,
+        "desiredCount": desired_count,
         "deployments": [
             {"id": "old-deployment", "status": "ACTIVE"},
             {"id": deployment_id, "status": "PRIMARY"},
@@ -252,6 +254,24 @@ def get_ecs_task_response(exit_code: int = 0):
     ]
 
 
+@pytest.mark.parametrize(
+    ("image_tag", "image_digest"),
+    [(None, None), ("tag-123", "sha256:abc123")],
+)
+def test_validate_image_inputs_requires_exactly_one_image_reference(image_tag, image_digest):
+    service_manager = ServiceManager()
+
+    with pytest.raises(ServiceManagerException):
+        service_manager._validate_image_inputs(image_tag=image_tag, image_digest=image_digest)
+
+
+@pytest.mark.parametrize(
+    ("image_tag", "image_digest"), [("tag-123", None), (None, "sha256:abc123")]
+)
+def test_validate_image_inputs_accepts_one_image_reference(image_tag, image_digest):
+    ServiceManager()._validate_image_inputs(image_tag=image_tag, image_digest=image_digest)
+
+
 @freeze_time("2025-01-16 13:00:00")
 def test_service_deploy_success():
     mocks = ServiceManagerMocks()
@@ -264,11 +284,16 @@ def test_service_deploy_success():
     )
 
     update_service_response = get_ecs_update_service_response(
-        service_name="myapp-dev-web", deployment_id="deployment-123"
+        service_name="myapp-dev-web",
+        deployment_id="deployment-123",
+        desired_count=1,
     )
     mocks.ecs_provider.update_service.return_value = update_service_response
     mocks.ecs_provider.describe_service.return_value = update_service_response
-    mocks.autoscaling_provider.describe_autoscaling_target.return_value = {"MinCapacity": 1}
+    mocks.autoscaling_provider.describe_autoscaling_target.return_value = {
+        "MinCapacity": 1,
+        "MaximumCapacity": 10,
+    }
 
     # Skip waiting for time loops in those methods to reach timeout
     with patch.object(
@@ -306,12 +331,17 @@ def test_service_deploy_success():
     assert describe_autoscaling_target_kwargs["cluster_name"] == "myapp-dev-cluster"
     assert describe_autoscaling_target_kwargs["ecs_service_name"] == "myapp-dev-web"
 
+    mocks.ecs_provider.describe_service.assert_any_call(
+        service="web", environment="dev", application="myapp"
+    )
+
     update_service_kwargs = mocks.ecs_provider.update_service.call_args.kwargs
     assert update_service_kwargs["service"] == "web"
     assert (
         update_service_kwargs["task_def_arn"]
         == "arn:aws:ecs:eu-west-2:111122223333:task-definition/myapp-dev-web-task-def:999"
     )
+
     assert update_service_kwargs["environment"] == "dev"
     assert update_service_kwargs["application"] == "myapp"
     assert update_service_kwargs["desired_count"] == 1
@@ -349,7 +379,10 @@ def test_service_deploy_exits_early_when_desired_count_zero():
     )
     mocks.ecs_provider.update_service.return_value = update_service_response
 
-    mocks.autoscaling_provider.describe_autoscaling_target.return_value = {"MinCapacity": 0}
+    mocks.autoscaling_provider.describe_autoscaling_target.return_value = {
+        "MinCapacity": 0,
+        "MaximumCapacity": 0,
+    }
 
     with patch.object(service_manager, "_wait_for_new_tasks") as wait_for_new_tasks, patch.object(
         service_manager, "_monitor_task_events"
@@ -368,9 +401,150 @@ def test_service_deploy_exits_early_when_desired_count_zero():
         monitor_task_events.assert_not_called()
         monitor_service_events.assert_not_called()
 
+    # The explicit `count: 0` path must not bother checking the current running count -
+    # it always scales to zero regardless.
+    mocks.ecs_provider.describe_service.assert_not_called()
+
+    update_service_kwargs = mocks.ecs_provider.update_service.call_args.kwargs
+    assert update_service_kwargs["desired_count"] == 0
+
     mocks.io.info.assert_any_call(
         "[12:00:00] Detected 'count: 0' in service-config.yml. Scaling ECS service down to zero tasks."
     )
+
+
+@freeze_time("2025-01-16 13:00:00")
+def test_service_deploy_preserves_current_desired_count_above_minimum():
+    """Regression test: a deploy must not reset a scaled-up service back down to its autoscaling minimum."""
+    mocks = ServiceManagerMocks()
+    service_manager = ServiceManager(**mocks.params())
+
+    mocks.s3_provider.get_object.return_value = json.dumps({"fakeTaskDefinition": "FAKE"})
+    mocks.ecs_provider.register_task_definition.return_value = (
+        "arn:aws:ecs:eu-west-2:111122223333:task-definition/myapp-dev-web-task-def:999"
+    )
+
+    # Scale the service up to 15 tasks, configured minimum is 2
+    update_service_response = get_ecs_update_service_response(
+        service_name="myapp-dev-web", deployment_id="deployment-123", desired_count=15
+    )
+    mocks.ecs_provider.describe_service.return_value = update_service_response
+    mocks.ecs_provider.update_service.return_value = update_service_response
+    mocks.autoscaling_provider.describe_autoscaling_target.return_value = {
+        "MinCapacity": 2,
+        "MaxCapacity": 30,
+    }
+
+    with patch.object(
+        service_manager, "_wait_for_new_tasks", return_value=["task1", "task2"]
+    ), patch.object(service_manager, "_monitor_task_events"), patch.object(
+        service_manager, "_monitor_service_events"
+    ):
+        mocks.ecs_provider.describe_tasks.return_value = get_ecs_task_response()
+        mocks.ecs_provider.get_service_deployment_state.return_value = ("SUCCESSFUL", None)
+
+        service_manager.deploy(
+            service="web",
+            environment="dev",
+            application="myapp",
+            image_tag="tag-123",
+        )
+
+    update_service_kwargs = mocks.ecs_provider.update_service.call_args.kwargs
+    assert update_service_kwargs["desired_count"] == 15
+
+
+@freeze_time("2025-01-16 13:00:00")
+def test_service_deploy_raises_to_minimum_when_current_below_minimum():
+    """A deploy should still bring a service up to its autoscaling minimum if
+    it's currently running below it (e.g. after a crash, or on first deploy)."""
+    mocks = ServiceManagerMocks()
+    service_manager = ServiceManager(**mocks.params())
+
+    mocks.s3_provider.get_object.return_value = json.dumps({"fakeTaskDefinition": "FAKE"})
+    mocks.ecs_provider.register_task_definition.return_value = (
+        "arn:aws:ecs:eu-west-2:111122223333:task-definition/myapp-dev-web-task-def:999"
+    )
+
+    # No tasks currently running, but the configured minimum is 5.
+    current_service_response = get_ecs_update_service_response(
+        service_name="myapp-dev-web", deployment_id="deployment-123", desired_count=0
+    )
+    mocks.ecs_provider.describe_service.return_value = current_service_response
+    mocks.ecs_provider.update_service.return_value = current_service_response
+    mocks.autoscaling_provider.describe_autoscaling_target.return_value = {
+        "MinCapacity": 5,
+        "MaxCapacity": 30,
+    }
+
+    with patch.object(
+        service_manager, "_wait_for_new_tasks", return_value=["task1", "task2"]
+    ), patch.object(service_manager, "_monitor_task_events"), patch.object(
+        service_manager, "_monitor_service_events"
+    ):
+        mocks.ecs_provider.describe_tasks.return_value = get_ecs_task_response()
+        mocks.ecs_provider.get_service_deployment_state.return_value = ("SUCCESSFUL", None)
+
+        service_manager.deploy(
+            service="web",
+            environment="dev",
+            application="myapp",
+            image_tag="tag-123",
+        )
+
+    update_service_kwargs = mocks.ecs_provider.update_service.call_args.kwargs
+    assert update_service_kwargs["desired_count"] == 5
+
+
+@freeze_time("2025-01-16 13:00:00")
+def test_service_deploy_warns_and_falls_back_to_minimum_when_current_service_not_found():
+    """If the current service can't be looked up (e.g. not found), deploy should
+    warn rather than fail or silently guess, and fall back to the configured
+    minimum."""
+    mocks = ServiceManagerMocks()
+    service_manager = ServiceManager(**mocks.params())
+
+    mocks.s3_provider.get_object.return_value = json.dumps({"fakeTaskDefinition": "FAKE"})
+    mocks.ecs_provider.register_task_definition.return_value = (
+        "arn:aws:ecs:eu-west-2:111122223333:task-definition/myapp-dev-web-task-def:999"
+    )
+
+    # describe_service is called twice when deploy() is executed, for this test the first call to describe_service should return None
+    mocks.ecs_provider.describe_service.side_effect = [
+        None,
+        get_ecs_update_service_response(
+            service_name="myapp-dev-web", deployment_id="deployment-123"
+        ),
+    ]
+    mocks.ecs_provider.update_service.return_value = get_ecs_update_service_response(
+        service_name="myapp-dev-web", deployment_id="deployment-123"
+    )
+    mocks.autoscaling_provider.describe_autoscaling_target.return_value = {
+        "MinCapacity": 3,
+        "MaxCapacity": 30,
+    }
+
+    with patch.object(
+        service_manager, "_wait_for_new_tasks", return_value=["task1", "task2"]
+    ), patch.object(service_manager, "_monitor_task_events"), patch.object(
+        service_manager, "_monitor_service_events"
+    ):
+        mocks.ecs_provider.describe_tasks.return_value = get_ecs_task_response()
+        mocks.ecs_provider.get_service_deployment_state.return_value = ("SUCCESSFUL", None)
+
+        service_manager.deploy(
+            service="web",
+            environment="dev",
+            application="myapp",
+            image_tag="tag-123",
+        )
+
+    mocks.io.warn.assert_called_once_with(
+        "Could not determine the current running count for service: 'myapp-dev-web' - falling back to the configured minimum 3 tasks."
+    )
+
+    update_service_kwargs = mocks.ecs_provider.update_service.call_args.kwargs
+    assert update_service_kwargs["desired_count"] == 3
 
 
 @patch("dbt_platform_helper.domain.service.time.sleep", return_value=None)
@@ -447,6 +621,10 @@ def test_service_deploy_failed(time_sleep):
     )
     mocks.ecs_provider.update_service.return_value = update_service_response
     mocks.ecs_provider.describe_service.return_value = update_service_response
+    mocks.autoscaling_provider.describe_autoscaling_target.return_value = {
+        "MinCapacity": 1,
+        "MaxCapacity": 10,
+    }
 
     # Skip waiting for time loops in those methods to reach timeout
     with patch.object(
@@ -575,6 +753,301 @@ def test_monitor_task_events_outputs_events():
             call("[13:00:00] Application error"),
         ]
     )
+
+
+def test_deploy_merges_environment_variables():
+    mocks = ServiceManagerMocks()
+    service_manager = ServiceManager(**mocks.params())
+    mock_task_definition = {}
+    mock_task_definition["containerDefinitions"] = [
+        {
+            "name": "web",
+            "environment": [
+                {"name": "ENV_VAR_DEFINED_IN_PLATFORM_CONFIG", "value": "some-setting"},
+            ],
+        }
+    ]
+
+    mocks.s3_provider.get_object.return_value = json.dumps(mock_task_definition)
+
+    mocks.ecs_provider.register_task_definition.return_value = (
+        "arn:aws:ecs:eu-west-2:111122223333:task-definition/myapp-dev-web-task-def:999"
+    )
+
+    update_service_response = get_ecs_update_service_response(
+        service_name="myapp-dev-web",
+        deployment_id="deployment-123",
+        desired_count=1,
+    )
+    mocks.ecs_provider.update_service.return_value = update_service_response
+    mocks.ecs_provider.describe_service.return_value = update_service_response
+    mocks.autoscaling_provider.describe_autoscaling_target.return_value = {
+        "MinCapacity": 1,
+        "MaximumCapacity": 10,
+    }
+
+    # Skip waiting for time loops in those methods to reach timeout
+    with patch.object(
+        service_manager, "_wait_for_new_tasks", return_value=["task1", "task2"]
+    ) as wait_for_new_tasks, patch.object(
+        service_manager, "_monitor_task_events"
+    ) as monitor_task_events, patch.object(
+        service_manager, "_monitor_service_events"
+    ) as monitor_service_events:
+
+        ecs_task_response = get_ecs_task_response()
+        mocks.ecs_provider.describe_tasks.return_value = ecs_task_response
+        mocks.ecs_provider.get_service_deployment_state.return_value = ("SUCCESSFUL", None)
+
+        service_manager.deploy(
+            service="web",
+            environment="dev",
+            application="myapp",
+            image_tag="tag-123",
+            set_env=[
+                {"name": "GIT_COMMIT", "value": "abc1234"},
+                {"name": "GIT_BRANCH", "value": "main"},
+            ],
+        )
+
+    container_definition = mocks.ecs_provider.register_task_definition.call_args.kwargs[
+        "task_definition"
+    ]["containerDefinitions"][0]
+
+    env = {item["name"]: item["value"] for item in container_definition["environment"]}
+
+    assert env == {
+        "ENV_VAR_DEFINED_IN_PLATFORM_CONFIG": "some-setting",
+        "GIT_COMMIT": "abc1234",
+        "GIT_BRANCH": "main",
+    }
+
+
+def test_deploy_overrides_existing_environment_variables():
+    mocks = ServiceManagerMocks()
+    service_manager = ServiceManager(**mocks.params())
+    mock_task_definition = {}
+    mock_task_definition["containerDefinitions"] = [
+        {
+            "name": "web",
+            "environment": [
+                {"name": "ENV_VAR", "value": "original-value"},
+            ],
+        }
+    ]
+
+    mocks.s3_provider.get_object.return_value = json.dumps(mock_task_definition)
+
+    mocks.ecs_provider.register_task_definition.return_value = (
+        "arn:aws:ecs:eu-west-2:111122223333:task-definition/myapp-dev-web-task-def:999"
+    )
+
+    update_service_response = get_ecs_update_service_response(
+        service_name="myapp-dev-web",
+        deployment_id="deployment-123",
+        desired_count=1,
+    )
+    mocks.ecs_provider.update_service.return_value = update_service_response
+    mocks.ecs_provider.describe_service.return_value = update_service_response
+    mocks.autoscaling_provider.describe_autoscaling_target.return_value = {
+        "MinCapacity": 1,
+        "MaximumCapacity": 10,
+    }
+
+    # Skip waiting for time loops in those methods to reach timeout
+    with patch.object(
+        service_manager, "_wait_for_new_tasks", return_value=["task1", "task2"]
+    ) as wait_for_new_tasks, patch.object(
+        service_manager, "_monitor_task_events"
+    ) as monitor_task_events, patch.object(
+        service_manager, "_monitor_service_events"
+    ) as monitor_service_events:
+
+        ecs_task_response = get_ecs_task_response()
+        mocks.ecs_provider.describe_tasks.return_value = ecs_task_response
+        mocks.ecs_provider.get_service_deployment_state.return_value = ("SUCCESSFUL", None)
+
+        service_manager.deploy(
+            service="web",
+            environment="dev",
+            application="myapp",
+            image_tag="tag-123",
+            set_env=[
+                {"name": "ENV_VAR", "value": "some-override"},
+            ],
+        )
+
+    container_definition = mocks.ecs_provider.register_task_definition.call_args.kwargs[
+        "task_definition"
+    ]["containerDefinitions"][0]
+
+    env = {item["name"]: item["value"] for item in container_definition["environment"]}
+
+    assert env == {
+        "ENV_VAR": "some-override",
+    }
+
+
+def test_deploy_adds_environment_at_runtime_if_none_defined_is_task_definition():
+    mocks = ServiceManagerMocks()
+    service_manager = ServiceManager(**mocks.params())
+    mock_task_definition = {}
+    mock_task_definition["containerDefinitions"] = [{"name": "web"}]
+
+    mocks.s3_provider.get_object.return_value = json.dumps(mock_task_definition)
+
+    mocks.ecs_provider.register_task_definition.return_value = (
+        "arn:aws:ecs:eu-west-2:111122223333:task-definition/myapp-dev-web-task-def:999"
+    )
+
+    update_service_response = get_ecs_update_service_response(
+        service_name="myapp-dev-web",
+        deployment_id="deployment-123",
+        desired_count=1,
+    )
+    mocks.ecs_provider.update_service.return_value = update_service_response
+    mocks.ecs_provider.describe_service.return_value = update_service_response
+    mocks.autoscaling_provider.describe_autoscaling_target.return_value = {
+        "MinCapacity": 1,
+        "MaximumCapacity": 10,
+    }
+
+    # Skip waiting for time loops in those methods to reach timeout
+    with patch.object(
+        service_manager, "_wait_for_new_tasks", return_value=["task1", "task2"]
+    ) as wait_for_new_tasks, patch.object(
+        service_manager, "_monitor_task_events"
+    ) as monitor_task_events, patch.object(
+        service_manager, "_monitor_service_events"
+    ) as monitor_service_events:
+
+        ecs_task_response = get_ecs_task_response()
+        mocks.ecs_provider.describe_tasks.return_value = ecs_task_response
+        mocks.ecs_provider.get_service_deployment_state.return_value = ("SUCCESSFUL", None)
+
+        service_manager.deploy(
+            service="web",
+            environment="dev",
+            application="myapp",
+            image_tag="tag-123",
+            set_env=[
+                {"name": "ENV_VAR", "value": "some-initial-env"},
+            ],
+        )
+
+    container_definition = mocks.ecs_provider.register_task_definition.call_args.kwargs[
+        "task_definition"
+    ]["containerDefinitions"][0]
+
+    env = {item["name"]: item["value"] for item in container_definition["environment"]}
+
+    assert env == {
+        "ENV_VAR": "some-initial-env",
+    }
+
+
+def test_deploy_merges_environment_variables_for_the_deployed_service_container_only():
+    mocks = ServiceManagerMocks()
+    service_manager = ServiceManager(**mocks.params())
+    mock_task_definition = {}
+    mock_task_definition["containerDefinitions"] = [
+        {
+            "name": "some-agent",
+            "environment": [
+                {"name": "ONLY_ONE_ENV_VAR", "value": "just-me"},
+            ],
+        },
+        {
+            "name": "web",
+            "environment": [
+                {"name": "ENV_VAR_DEFINED_IN_PLATFORM_CONFIG", "value": "some-setting"},
+            ],
+        },
+        {
+            "name": "api",
+            "environment": [
+                {"name": "ONLY_ONE_ENV_VAR", "value": "just-me"},
+            ],
+        },
+    ]
+
+    mocks.s3_provider.get_object.return_value = json.dumps(mock_task_definition)
+
+    mocks.ecs_provider.register_task_definition.return_value = (
+        "arn:aws:ecs:eu-west-2:111122223333:task-definition/myapp-dev-web-task-def:999"
+    )
+
+    update_service_response = get_ecs_update_service_response(
+        service_name="myapp-dev-web",
+        deployment_id="deployment-123",
+        desired_count=1,
+    )
+    mocks.ecs_provider.update_service.return_value = update_service_response
+    mocks.ecs_provider.describe_service.return_value = update_service_response
+    mocks.autoscaling_provider.describe_autoscaling_target.return_value = {
+        "MinCapacity": 1,
+        "MaximumCapacity": 10,
+    }
+
+    # Skip waiting for time loops in those methods to reach timeout
+    with patch.object(
+        service_manager, "_wait_for_new_tasks", return_value=["task1", "task2"]
+    ) as wait_for_new_tasks, patch.object(
+        service_manager, "_monitor_task_events"
+    ) as monitor_task_events, patch.object(
+        service_manager, "_monitor_service_events"
+    ) as monitor_service_events:
+
+        ecs_task_response = get_ecs_task_response()
+        mocks.ecs_provider.describe_tasks.return_value = ecs_task_response
+        mocks.ecs_provider.get_service_deployment_state.return_value = ("SUCCESSFUL", None)
+
+        service_manager.deploy(
+            service="web",
+            environment="dev",
+            application="myapp",
+            image_tag="tag-123",
+            set_env=[
+                {"name": "GIT_COMMIT", "value": "abc1234"},
+                {"name": "GIT_BRANCH", "value": "main"},
+            ],
+        )
+
+    container_definitions = mocks.ecs_provider.register_task_definition.call_args.kwargs[
+        "task_definition"
+    ]["containerDefinitions"]
+
+    web_container_definition = [
+        definition for definition in container_definitions if definition["name"] == "web"
+    ][0]
+    api_container_definition = [
+        definition for definition in container_definitions if definition["name"] == "api"
+    ][0]
+    some_agent_container_definition = [
+        definition for definition in container_definitions if definition["name"] == "some-agent"
+    ][0]
+
+    env = {item["name"]: item["value"] for item in web_container_definition["environment"]}
+
+    assert env == {
+        "ENV_VAR_DEFINED_IN_PLATFORM_CONFIG": "some-setting",
+        "GIT_COMMIT": "abc1234",
+        "GIT_BRANCH": "main",
+    }
+
+    api_env = {item["name"]: item["value"] for item in api_container_definition["environment"]}
+
+    assert api_env == {
+        "ONLY_ONE_ENV_VAR": "just-me",
+    }
+
+    some_agent_env = {
+        item["name"]: item["value"] for item in some_agent_container_definition["environment"]
+    }
+
+    assert some_agent_env == {
+        "ONLY_ONE_ENV_VAR": "just-me",
+    }
 
 
 class TestServiceExecSuccess:
@@ -1107,6 +1580,34 @@ environments:
     service_manager.migrate_copilot_manifests()
 
     with open(tmp_path / "services/my-scheduled-service/service-config.yml") as f:
+        service_config = yaml.safe_load(f)
+
+    assert service_config == expected_service_config
+
+
+def test_migrate_scheduled_job_handles_multi_string_entrypoint(
+    copilot_scheduled_job_manifest, expected_scheduled_job_config
+):
+    path = copilot_scheduled_job_manifest(
+        {"entrypoint": "launcher python manage.py some_management_command"}
+    )
+
+    expected_service_config = expected_scheduled_job_config(
+        {
+            "entrypoint": [
+                "launcher",
+                "python",
+                "manage.py",
+                "some_management_command",
+            ]
+        }
+    )
+
+    os.chdir(path)
+    service_manager = ServiceManager()
+    service_manager.migrate_copilot_manifests()
+
+    with open(path / "services/my-scheduled-service/service-config.yml") as f:
         service_config = yaml.safe_load(f)
 
     assert service_config == expected_service_config

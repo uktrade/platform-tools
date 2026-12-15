@@ -6,13 +6,16 @@ locals {
     managed-by  = "DBT Platform - Service Terraform"
   }
 
-  full_service_name            = "${var.application}-${var.environment}-${var.service_config.name}"
-  vpc_name                     = var.env_config[var.environment]["vpc"]
-  secrets                      = values(coalesce(var.service_config.secrets, {}))
-  web_service_required         = var.service_config.type == "Load Balanced Web Service" ? 1 : 0
-  ecs_service_connect_required = (var.service_config.type == "Load Balanced Web Service" || try(var.service_config.image.port, null) != null) && !local.is_scheduled_job ? 1 : 0
-  is_scheduled_job             = var.service_config.type == "Scheduled Job"
-  target_container             = try(var.service_config.http.target_container, "")
+  full_service_name         = "${var.application}-${var.environment}-${var.service_config.name}"
+  vpc_name                  = var.env_config[var.environment]["vpc"]
+  secrets                   = values(coalesce(var.service_config.secrets, {}))
+  web_service_required      = var.service_config.type == "Load Balanced Web Service" ? 1 : 0
+  internal_service_required = var.service_config.type == "Load Balanced Internal Service" ? 1 : 0
+  ecs_service_connect_required = (var.service_config.type == "Load Balanced Web Service" ||
+    var.service_config.type == "Load Balanced Internal Service" ||
+  try(var.service_config.image.port, null) != null) && !local.is_scheduled_job ? 1 : 0
+  is_scheduled_job = var.service_config.type == "Scheduled Job"
+  target_container = try(var.service_config.http.target_container, "")
 
   central_log_group_arns        = jsondecode(data.aws_ssm_parameter.log-destination-arn.value)
   central_log_group_destination = var.environment == "prod" ? local.central_log_group_arns["prod"] : local.central_log_group_arns["dev"]
@@ -248,7 +251,8 @@ locals {
             { containerPort = sidecar.port, protocol = "tcp" },
             # Add Service Connect target port name when this sidecar is the declared target
             (
-              var.service_config.type == "Load Balanced Web Service" &&
+              (var.service_config.type == "Load Balanced Web Service" ||
+              var.service_config.type == "Load Balanced Internal Service") &&
               local.target_container == sidecar_name
             )
             ? { name = "target" }
@@ -297,6 +301,10 @@ locals {
         cpu                     = tostring(var.service_config.cpu)
         memory                  = tostring(var.service_config.memory)
         pidMode                 = "task"
+        runtimePlatform = {
+          cpuArchitecture : local.cpu_architecture,
+          operatingSystemFamily : "LINUX"
+        }
         tags = [
           { "key" : "application", "value" : var.application },
           { "key" : "environment", "value" : var.environment },
@@ -365,4 +373,73 @@ locals {
   enable_req = local.req_value != null && local.web_service_required == 1
 
   service_deployment_mode = lookup(var.env_config[var.environment], "service-deployment-mode", "copilot")
+
+  ##############################
+  # SQS EXTENSIONS — SAME ACCOUNT
+  ##############################
+
+  # 1) Select SQS extensions
+  sqs_extensions_all = {
+    for name, ext in try(var.platform_extensions, {}) :
+    name => ext
+    if try(ext.type, "") == "sqs"
+  }
+
+  # 2) Keep only SQS extensions that apply to this service
+  sqs_extensions_for_service = {
+    for name, ext in local.sqs_extensions_all :
+    name => ext
+    if contains(try(ext.services, []), "__all__") || contains(try(ext.services, []), var.service_config.name)
+  }
+
+  # 3) Merge "*" defaults with env-specific overrides
+  sqs_extensions_for_service_with_env_merged = {
+    for name, ext in local.sqs_extensions_for_service :
+    name => merge(
+      lookup(try(ext.environments, {}), "*", {}),
+      lookup(try(ext.environments, {}), var.environment, {})
+    )
+  }
+
+  # 4) Resolve SQS queue ARNs
+  sqs_queue_arns = flatten([
+    for name, ext in local.sqs_extensions_for_service_with_env_merged :
+    compact([
+      "arn:aws:sqs:eu-west-2:${data.aws_caller_identity.current.account_id}:${var.application}-${var.environment}-${name}",
+      try(ext.dead_letter_queue.enabled, true) ? "arn:aws:sqs:eu-west-2:${data.aws_caller_identity.current.account_id}:${var.application}-${var.environment}-${name}-dlq" : null
+    ])
+  ])
+
+  ##############################
+  # SNS EXTENSIONS — SAME ACCOUNT
+  ##############################
+
+  # 1) Select SNS extensions
+  sns_extensions_all = {
+    for name, ext in try(var.platform_extensions, {}) :
+    name => ext
+    if try(ext.type, "") == "sns"
+  }
+
+  # 2) Keep only SNS extensions that apply to this service
+  sns_extensions_for_service = {
+    for name, ext in local.sns_extensions_all :
+    name => ext
+    if contains(try(ext.services, []), "__all__") || contains(try(ext.services, []), var.service_config.name)
+  }
+
+  # 3) Merge "*" defaults with env-specific overrides
+  sns_extensions_for_service_with_env_merged = {
+    for name, ext in local.sns_extensions_for_service :
+    name => merge(
+      lookup(try(ext.environments, {}), "*", {}),
+      lookup(try(ext.environments, {}), var.environment, {})
+    )
+  }
+
+  # 4) Resolve SNS topic ARNs
+  sns_topic_arns = [
+    for name in keys(local.sns_extensions_for_service_with_env_merged) :
+    "arn:aws:sns:eu-west-2:${data.aws_caller_identity.current.account_id}:${var.application}-${var.environment}-${name}"
+  ]
 }

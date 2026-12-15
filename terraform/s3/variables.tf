@@ -38,6 +38,10 @@ variable "config" {
       expiration_days = number
       enabled         = bool
     })))
+    guardduty = optional(object({
+      enabled                      = bool
+      enforce_strict_bucket_policy = optional(bool, true)
+    }), { enabled = false, enforce_strict_bucket_policy = true })
     # NOTE: allows access to S3 bucket from non-DBT Platform managed roles
     external_role_access = optional(map(object({
       role_arn          = string
