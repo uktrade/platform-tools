@@ -44,6 +44,10 @@
     "scheduled_job_image_tag": {
       "type": "string",
       "default": null
+    },
+    "scheduled_job_image_digest": {
+      "type": "string",
+      "default": null
     }
   },
   "module": {
@@ -56,7 +60,8 @@
       "env_config": "${local.env_config}",
       "platform_extensions": "${local.platform_config[\"extensions\"]}",
       "custom_iam_policy_json": "${local.custom_iam_policy_json}",
-      "scheduled_job_image_tag": "${var.scheduled_job_image_tag}"
+      "scheduled_job_image_tag": "${var.scheduled_job_image_tag}",
+      "scheduled_job_image_digest": "${var.scheduled_job_image_digest}"
     },
     "version-tracker": {
       "source": "git::git@github.com:uktrade/platform-tools.git//terraform/version-tracker?depth=1&ref=10.2.0",

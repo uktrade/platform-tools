@@ -10,17 +10,30 @@ variable "env_config" {
   type = any
 }
 
+# TODO - This can only be removed once there are no more scheduled jobs deployed from GHA workflows in -deploy repositories.
 variable "scheduled_job_image_tag" {
   type        = string
-  description = "Allow passing an image tag during terraform apply. Only for scheduled jobs."
+  default     = null
+  description = "DEPRECATED - use var.scheduled_job_image_digest instead. Image tag to deploy. Only for scheduled jobs."
+}
+
+variable "scheduled_job_image_digest" {
+  type        = string
+  default     = null
+  description = "Image digest to deploy. Only for scheduled jobs."
 
   validation {
     condition = (
       var.service_config.type == "Scheduled Job"
-      ? var.scheduled_job_image_tag != null
-      : var.scheduled_job_image_tag == null
+      ? (var.scheduled_job_image_digest == null) != (var.scheduled_job_image_tag == null)
+      : var.scheduled_job_image_digest == null && var.scheduled_job_image_tag == null
     )
-    error_message = "Passing an image tag is required when the service type is set to 'Scheduled Job'. For example: terraform apply -var='scheduled_job_image_tag=latest'"
+    error_message = "Scheduled jobs require passing var.scheduled_job_image_digest or var.scheduled_job_image_tag (deprecated). For example: terraform apply -var='scheduled_job_image_digest=sha256:<digest>'"
+  }
+
+  validation {
+    condition     = var.scheduled_job_image_digest == null || can(regex("^sha256:[a-f0-9]{64}$", var.scheduled_job_image_digest))
+    error_message = "scheduled_job_image_digest must be 'sha256:' followed by 64 lowercase hex characters."
   }
 }
 

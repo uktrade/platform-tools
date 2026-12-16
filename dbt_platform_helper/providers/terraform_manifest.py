@@ -99,6 +99,7 @@ class TerraformManifestProvider:
                 "platform_extensions": '${local.platform_config["extensions"]}',
                 "custom_iam_policy_json": "${local.custom_iam_policy_json}",
                 "scheduled_job_image_tag": "${var.scheduled_job_image_tag}",
+                "scheduled_job_image_digest": "${var.scheduled_job_image_digest}",
             }
         }
 
@@ -297,7 +298,10 @@ class TerraformManifestProvider:
 
     @staticmethod
     def _add_scheduled_job_variable(terraform: dict):
-        terraform["variable"] = {"scheduled_job_image_tag": {"type": "string", "default": None}}
+        terraform["variable"] = {
+            "scheduled_job_image_tag": {"type": "string", "default": None},
+            "scheduled_job_image_digest": {"type": "string", "default": None},
+        }
 
     @staticmethod
     def _add_github_required_provider(terraform: dict):
