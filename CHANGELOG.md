@@ -1,5 +1,17 @@
 # Changelog
 
+## [16.2.0](https://github.com/uktrade/platform-tools/compare/16.1.0...16.2.0) (2026-12-16)
+
+
+### Features
+
+* Support deploying image digests for scheduled jobs (DBTP-3723) ([#1759](https://github.com/uktrade/platform-tools/issues/1759)) ([4004670](https://github.com/uktrade/platform-tools/commit/40046702d7779d9f95c738b900032195540600e0))
+
+
+### Dependencies
+
+* Bump slack-sdk from 3.48.0 to 3.49.0 in the minor-and-patch group ([#1755](https://github.com/uktrade/platform-tools/issues/1755)) ([8718e67](https://github.com/uktrade/platform-tools/commit/8718e673f0cb556a8ee018eb40715c5dc919daad))
+
 ## [16.1.0](https://github.com/uktrade/platform-tools/compare/16.0.1...16.1.0) (2026-12-09)
 
 
