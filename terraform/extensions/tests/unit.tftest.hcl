@@ -943,7 +943,8 @@ run "codebase_deploy_iam_test" {
   assert {
     condition = data.aws_iam_policy_document.artifact_store_access.statement[2].actions == toset([
       "kms:GenerateDataKey",
-      "kms:Decrypt"
+      "kms:Decrypt",
+      "kms:DescribeKey",
     ])
     error_message = "Unexpected actions"
   }
