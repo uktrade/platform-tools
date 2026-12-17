@@ -1,0 +1,5 @@
+service:
+  name: orders
+  vpclattice_service_network_arn: arn:aws:vpc-lattice:eu-west-2:123456789012:servicenetwork/sn-1234567890abcdef
+
+target_alb_arn: arn:aws:elasticloadbalancing:eu-west-2:123456789012:loadbalancer/app/orders-alb/1234567890abcdef
