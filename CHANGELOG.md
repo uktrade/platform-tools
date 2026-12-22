@@ -1,5 +1,13 @@
 # Changelog
 
+## [16.2.1](https://github.com/uktrade/platform-tools/compare/16.2.0...16.2.1) (2026-12-22)
+
+
+### Dependencies
+
+* Bump slack-sdk from 3.49.0 to 3.51.0 in the minor-and-patch group ([#1762](https://github.com/uktrade/platform-tools/issues/1762)) ([a8d4045](https://github.com/uktrade/platform-tools/commit/a8d4045384078fbf6651300c2decdb90c15746c7))
+* Bump the minor-and-patch group across 2 directories with 1 update ([#1767](https://github.com/uktrade/platform-tools/issues/1767)) ([4a280d4](https://github.com/uktrade/platform-tools/commit/4a280d407719e083a29e4eec38e9ad2d9619bd5b))
+
 ## [16.2.0](https://github.com/uktrade/platform-tools/compare/16.1.0...16.2.0) (2026-12-16)
 
 
