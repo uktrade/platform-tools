@@ -9,6 +9,10 @@ mock_provider "aws" {
 }
 
 mock_provider "aws" {
+  alias = "us_east_1"
+}
+
+mock_provider "aws" {
   alias = "sandbox"
 }
 
@@ -93,6 +97,20 @@ override_data {
 }
 
 override_data {
+  target = data.aws_iam_policy_document.read_origin_verify_secret_assume
+  values = {
+    json = "{\"Sid\": \"ReadOriginVerifySecretAssumeRolePolicy\"}"
+  }
+}
+
+override_data {
+  target = data.aws_iam_policy_document.read_origin_verify_secret
+  values = {
+    json = "{\"Sid\": \"ReadOriginVerifySecretPolicy\"}"
+  }
+}
+
+override_data {
   target = data.aws_security_group.vpc_base_sg
   values = {
     id = "!abcd5f"
@@ -109,6 +127,12 @@ override_data {
   }
 }
 
+override_data {
+  target = data.aws_security_group.vpc_origins
+  values = {
+    id = "sg-00112233aabb"
+  }
+}
 
 variables {
   application    = "app"
@@ -338,7 +362,13 @@ run "domain_length_validation_tests_succeed_with_empty_cdn_domains_list_in_confi
     condition     = local.domain_list == ""
     error_message = "Should be: \"\""
   }
+
+  assert {
+    condition     = length(aws_iam_role.read_origin_verify_secret) == 0
+    error_message = "Read role should not exist when the CDN is not enabled"
+  }
 }
+
 
 run "waf_and_rotate_lambda" {
   command = plan
@@ -846,6 +876,30 @@ run "waf_and_rotate_lambda" {
     condition     = aws_secretsmanager_secret_rotation.origin-verify-rotate-schedule[""].rotation_rules[0].automatically_after_days == 7
     error_message = "Invalid rotation_rules.automatically_after_days for aws_secretsmanager_secret_rotation.origin-verify-rotate-schedule"
   }
+
+  assert {
+    condition     = aws_iam_role.read_origin_verify_secret[""].name == "${var.application}-${var.environment}-read-origin-verify-secret"
+    error_message = "Invalid name for aws_iam_role.read_origin_verify_secret"
+  }
+
+  assert {
+    condition = anytrue([
+      for c in data.aws_iam_policy_document.read_origin_verify_secret_assume[""].statement[0].condition :
+      contains(c.values, "arn:aws:iam::${var.dns_account_id}:role/github-oidc-platform-public-ingress-*-role")
+    ])
+    error_message = "Read role should only trust the platform-public-ingress pipeline roles"
+  }
+
+  assert {
+    condition     = data.aws_iam_policy_document.read_origin_verify_secret[""].statement[0].actions == toset(["secretsmanager:DescribeSecret", "secretsmanager:GetSecretValue", "secretsmanager:GetResourcePolicy"])
+    error_message = "Read role should only be able to read the secret"
+  }
+
+  assert {
+    condition     = data.aws_iam_policy_document.read_origin_verify_secret[""].statement[1].actions == toset(["kms:Decrypt"])
+    error_message = "Read role should be able to decrypt the secret"
+  }
+
 }
 
 run "waf_and_rotate_lambda_no_cdn_domains" {
@@ -1061,5 +1115,114 @@ run "existing_cdn_lists_match" {
   assert {
     condition     = length(aws_acm_certificate.certificate.subject_alternative_names) == 0
     error_message = "CDN domains should not be included in certificate SANs"
+  }
+}
+
+run "test_internal" {
+  command = plan
+
+  assert {
+    condition     = data.aws_security_group.vpc_origins.vpc_id == "vpc-00112233aabbccdef"
+    error_message = "data.aws_security_group.vpc_origins.vpc_id not as expected"
+  }
+
+  assert {
+    condition     = aws_lb.internal.name == "app-env-internal"
+    error_message = "aws_lb.internal.name not as expected"
+  }
+
+  assert {
+    condition     = aws_lb.internal.subnets == toset(["subnet-aaa111", "subnet-bbb222"])
+    error_message = "aws_lb.internal.subnets not as expected"
+  }
+
+  assert {
+    condition     = one(aws_lb.internal.access_logs).prefix == "app/env"
+    error_message = "aws_lb.internal.access_logs.prefix not as expected"
+  }
+
+  assert {
+    condition     = aws_security_group.internal_alb.name == "app-env-internal-alb"
+    error_message = "aws_security_group.internal_alb.name not as expected"
+  }
+
+  assert {
+    condition     = aws_security_group.internal_alb.vpc_id == "vpc-00112233aabbccdef"
+    error_message = "aws_security_group.internal_alb.vpc_id not as expected"
+  }
+
+  assert {
+    condition     = one(aws_security_group.internal_alb.ingress).security_groups == toset(["sg-00112233aabb"])
+    error_message = "aws_security_group.internal_alb.ingress.security_groups not as expected"
+  }
+
+  assert {
+    condition     = aws_lb_target_group.default.name == "app-env-default"
+    error_message = "aws_lb_target_group.default.name not as expected"
+  }
+
+  assert {
+    condition     = aws_lb_target_group.default.vpc_id == "vpc-00112233aabbccdef"
+    error_message = "aws_lb_target_group.default.vpc_id not as expected"
+  }
+
+  assert {
+    condition     = one(aws_cloudfront_vpc_origin.internal.vpc_origin_endpoint_config).name == "app-env"
+    error_message = "aws_cloudfront_vpc_origin.internal.vpc_origin_endpoint_config.name not as expected"
+  }
+
+  assert {
+    condition     = aws_ram_resource_share.vpc_origin.name == "app-env-vpc-origin"
+    error_message = "aws_ram_resource_share.vpc_origin.name not as expected"
+  }
+
+  assert {
+    condition     = aws_ram_principal_association.vpc_origin.principal == "123456789012"
+    error_message = "aws_ram_principal_association.vpc_origin.principal not as expected"
+  }
+}
+
+run "test_internal_with_alternate_values" {
+  command = plan
+
+  variables {
+    application    = "app2"
+    environment    = "env2"
+    dns_account_id = "987654321098"
+  }
+
+  assert {
+    condition     = aws_lb.internal.name == "app2-env2-internal"
+    error_message = "aws_lb.internal.name not as expected"
+  }
+
+  assert {
+    condition     = one(aws_lb.internal.access_logs).prefix == "app2/env2"
+    error_message = "aws_lb.internal.access_logs.prefix not as expected"
+  }
+
+  assert {
+    condition     = aws_security_group.internal_alb.name == "app2-env2-internal-alb"
+    error_message = "aws_security_group.internal_alb.name not as expected"
+  }
+
+  assert {
+    condition     = aws_lb_target_group.default.name == "app2-env2-default"
+    error_message = "aws_lb_target_group.default.name not as expected"
+  }
+
+  assert {
+    condition     = one(aws_cloudfront_vpc_origin.internal.vpc_origin_endpoint_config).name == "app2-env2"
+    error_message = "aws_cloudfront_vpc_origin.internal.vpc_origin_endpoint_config.name not as expected"
+  }
+
+  assert {
+    condition     = aws_ram_resource_share.vpc_origin.name == "app2-env2-vpc-origin"
+    error_message = "aws_ram_resource_share.vpc_origin.name not as expected"
+  }
+
+  assert {
+    condition     = aws_ram_principal_association.vpc_origin.principal == "987654321098"
+    error_message = "aws_ram_principal_association.vpc_origin.principal not as expected"
   }
 }

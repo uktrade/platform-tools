@@ -79,6 +79,10 @@ mock_provider "aws" {
   alias = "domain-cdn"
 }
 
+mock_provider "aws" {
+  alias = "us_east_1"
+}
+
 mock_provider "aws" {}
 
 mock_provider "datadog" {

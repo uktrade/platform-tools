@@ -88,6 +88,14 @@ data "aws_subnets" "private-subnets" {
   }
 }
 
+data "aws_lbs" "internal_alb" {
+  tags = {
+    application        = var.application
+    environment        = var.environment
+    load-balancer-type = "internal"
+  }
+}
+
 resource "aws_lambda_invocation" "dummy_listener_rule" {
   count           = local.web_service_required
   function_name   = "${var.application}-${var.environment}-listener-rule-organiser"
@@ -101,6 +109,22 @@ resource "aws_lambda_invocation" "dummy_listener_rule" {
     service_deployment_mode = local.service_deployment_mode
   }
 }
+
+resource "aws_lambda_invocation" "dummy_listener_rule_internal_alb" {
+  count           = local.internal_alb_required
+  function_name   = "${var.application}-${var.environment}-listener-rule-organiser"
+  lifecycle_scope = "CRUD"
+  terraform_key   = "Lifecycle"
+  input = jsonencode({
+    ServiceName = var.service_config.name
+    TargetGroup = aws_lb_target_group.internal_alb_target_group[0].arn
+    Listener    = "internal"
+  })
+  triggers = {
+    service_deployment_mode = local.service_deployment_mode
+  }
+}
+
 
 resource "aws_ecs_service" "service" {
   for_each                          = toset(local.is_scheduled_job ? [] : ["enabled"])
@@ -137,6 +161,15 @@ resource "aws_ecs_service" "service" {
     for_each = local.internal_service_required == 1 ? [""] : []
     content {
       target_group_arn = aws_lb_target_group.nlb_to_ecs[0].arn
+      container_name   = "nginx"
+      container_port   = 443
+    }
+  }
+
+  dynamic "load_balancer" {
+    for_each = local.internal_alb_required == 1 ? [""] : []
+    content {
+      target_group_arn = aws_lb_target_group.internal_alb_target_group[0].arn
       container_name   = "nginx"
       container_port   = 443
     }
@@ -185,6 +218,7 @@ resource "aws_ecs_service" "service" {
 
   depends_on = [
     aws_lambda_invocation.dummy_listener_rule,
+    aws_lambda_invocation.dummy_listener_rule_internal_alb,
     aws_lb_listener.nlb
   ]
 }
@@ -220,6 +254,35 @@ resource "aws_lb_target_group" "target_group" {
   vpc_id               = data.aws_vpc.vpc.id
   deregistration_delay = var.service_config.http.deregistration_delay
   tags                 = local.tags
+
+  health_check {
+    port                = var.service_config.http.healthcheck.port
+    path                = var.service_config.http.healthcheck.path
+    protocol            = "HTTP"
+    matcher             = var.service_config.http.healthcheck.success_codes
+    healthy_threshold   = var.service_config.http.healthcheck.healthy_threshold
+    unhealthy_threshold = var.service_config.http.healthcheck.unhealthy_threshold
+    interval            = var.service_config.http.healthcheck.interval
+    timeout             = var.service_config.http.healthcheck.timeout
+  }
+
+  stickiness {
+    enabled         = var.service_config.http.stickiness
+    type            = "lb_cookie"
+    cookie_duration = 86400 # default AWS value, 1 day in seconds
+  }
+}
+
+resource "aws_lb_target_group" "internal_alb_target_group" {
+  count = local.internal_alb_required
+
+  name                 = substr("${var.service_config.name}-itg-${random_string.tg_suffix[0].result}", 0, 32)
+  port                 = 443
+  protocol             = "HTTPS"
+  target_type          = "ip"
+  vpc_id               = data.aws_vpc.vpc.id
+  deregistration_delay = var.service_config.http.deregistration_delay
+  tags                 = merge(local.tags, { load-balancer-type = "internal" })
 
   health_check {
     port                = var.service_config.http.healthcheck.port

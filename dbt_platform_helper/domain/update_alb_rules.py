@@ -18,6 +18,7 @@ from dbt_platform_helper.platform_exception import PlatformException
 from dbt_platform_helper.providers.config import ConfigProvider
 from dbt_platform_helper.providers.config_validator import ConfigValidator
 from dbt_platform_helper.providers.io import ClickIOProvider
+from dbt_platform_helper.providers.load_balancers import LoadBalancerNotFoundException
 from dbt_platform_helper.providers.load_balancers import LoadBalancerProvider
 from dbt_platform_helper.utils.application import load_application
 
@@ -40,6 +41,17 @@ class Deployment(Enum):
     COPILOT = "copilot"
     DUAL_DEPLOY_PLATFORM = "dual-deploy-platform-traffic"
     DUAL_DEPLOY_COPILOT = "dual-deploy-copilot-traffic"
+
+
+@dataclass(frozen=True)
+class ListenerType:
+    scheme: str
+    target_group_type: str
+
+
+PUBLIC_LISTENER = ListenerType(scheme="internet-facing", target_group_type="public")
+INTERNAL_LISTENER = ListenerType(scheme="internal", target_group_type="internal")
+LISTENER_TYPES = [PUBLIC_LISTENER, INTERNAL_LISTENER]
 
 
 @dataclass
@@ -75,31 +87,50 @@ class UpdateALBRules:
         Attempt to rollback the rules created/deleted if a failure occurs.
         """
 
-        operation_state = OperationState()
+        operation_states = []
 
         try:
-            self._execute_rule_updates(environment, operation_state)
-            if operation_state.created_rules:
-                self.io.info(f"Created rules: {len(operation_state.created_rules)}")
-                self._output_rule_changes(operation_state.created_rules)
-            if operation_state.deleted_rules:
-                self.io.info(f"Deleted rules: {len(operation_state.deleted_rules)}")
-                self._output_rule_changes(operation_state.deleted_rules)
-            if not operation_state.created_rules and not operation_state.deleted_rules:
+            for listener_type in LISTENER_TYPES:
+                operation_state = OperationState()
+                operation_states.append(operation_state)
+                self._execute_rule_updates(environment, operation_state, listener_type)
+
+            created_rules = [rule for state in operation_states for rule in state.created_rules]
+            deleted_rules = [rule for state in operation_states for rule in state.deleted_rules]
+            if created_rules:
+                self.io.info(f"Created rules: {len(created_rules)}")
+                self._output_rule_changes(created_rules)
+            if deleted_rules:
+                self.io.info(f"Deleted rules: {len(deleted_rules)}")
+                self._output_rule_changes(deleted_rules)
+            if not created_rules and not deleted_rules:
                 self.io.info("No rule updates required")
         except Exception as e:
-            if operation_state.created_rules or operation_state.deleted_rules:
+            states_to_rollback = [
+                state for state in operation_states if state.created_rules or state.deleted_rules
+            ]
+            if states_to_rollback:
                 self.io.error(f"Error during rule update: {str(e)}")
                 self.io.info("Attempting to rollback changes ...")
-                try:
-                    self._rollback_changes(operation_state)
-                    raise PlatformException(f"Rule update failed and rolled back")
-                except RollbackException as rollback_error:
-                    raise PlatformException(f"Rollback failed: \n{str(rollback_error)}")
+                rollback_errors = []
+                for state in states_to_rollback:
+                    try:
+                        self._rollback_changes(state)
+                    except RollbackException as rollback_error:
+                        rollback_errors.append(str(rollback_error))
+                if rollback_errors:
+                    errors = "\n".join(rollback_errors)
+                    raise PlatformException(f"Rollback failed: \n{errors}")
+                raise PlatformException(f"Rule update failed and rolled back")
             else:
                 raise
 
-    def _execute_rule_updates(self, environment: str, operation_state: OperationState):
+    def _execute_rule_updates(
+        self,
+        environment: str,
+        operation_state: OperationState,
+        listener_type: ListenerType = PUBLIC_LISTENER,
+    ):
         platform_config = self.config_provider.get_enriched_config()
 
         application_name = platform_config.get("application", "")
@@ -111,11 +142,17 @@ class UpdateALBRules:
             .get("service-deployment-mode", Deployment.COPILOT.value)
         )
 
-        self.io.info(f"Deployment Mode: {service_deployment_mode}")
-
-        listener_arn = self.load_balancer.get_https_listener_for_application(
-            application.name, environment
-        )
+        if listener_type == PUBLIC_LISTENER:
+            self.io.info(f"Deployment Mode: {service_deployment_mode}")
+        try:
+            listener_arn = self.load_balancer.get_https_listener_for_application(
+                application.name, environment, listener_type.scheme
+            )
+        except LoadBalancerNotFoundException:
+            if listener_type == PUBLIC_LISTENER:
+                raise
+            self.io.debug(f"No {listener_type.scheme} load balancer found, skipping")
+            return
 
         operation_state.listener_arn = listener_arn
 
@@ -143,7 +180,7 @@ class UpdateALBRules:
             grouped = defaultdict(list)
 
             service_mapped_tgs = self._get_tg_arns_for_platform_services(
-                application_name, environment
+                application_name, environment, target_group_type=listener_type.target_group_type
             )
 
             for service in service_models:
@@ -321,7 +358,11 @@ class UpdateALBRules:
         return RuleType.MANUAL.value
 
     def _get_tg_arns_for_platform_services(
-        self, application: str, environment: str, managed_by: str = MANAGED_BY_SERVICE_TERRAFORM
+        self,
+        application: str,
+        environment: str,
+        managed_by: str = MANAGED_BY_SERVICE_TERRAFORM,
+        target_group_type: str = PUBLIC_LISTENER.target_group_type,
     ) -> dict:
         tgs = self.load_balancer.get_target_groups_with_tags([])
         service_mapped_tgs = {}
@@ -330,6 +371,8 @@ class UpdateALBRules:
                 tg["Tags"].get("application", "") == application
                 and tg["Tags"].get("environment", "") == environment
                 and tg["Tags"].get("managed-by", "") == managed_by
+                and tg["Tags"].get("load-balancer-type", PUBLIC_LISTENER.target_group_type)
+                == target_group_type
             ):
                 if tg["Tags"].get("service", ""):
                     service_mapped_tgs[tg["Tags"].get("service")] = tg["TargetGroupArn"]
